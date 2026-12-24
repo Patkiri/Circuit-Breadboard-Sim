@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ซิมเบรดบอร์ด</title>
+<meta name="claude:search" content="ซิมเบรดบอร์ด: แซนด์บ็อกซ์วางอุปกรณ์และลากสายจัมเปอร์บนแผ่นเบรดบอร์ด 830 หรือ 400 รู ดูได้ว่ารูไหนต่อถึงกัน และตรวจจุดที่ต่อผิด Breadboard circuit sandbox in Thai, similar to DCACLab.">
+<style>
+:root{--mat:#3d5f63;--panel:#f7f8f7;--sunk:#e9edec;--line:#cfd7d5;--ink:#1d2829;--soft:#566465;--act:#1f5fbf;--act-ink:#fff;--act-soft:#dfe9f8;--bad:#b3261e;--warn:#8a5600;
+  font-family:"Leelawadee UI","Sukhumvit Set","Noto Sans Thai",Thonburi,Loma,Tahoma,system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{display:grid;height:100dvh;background:var(--panel);color:var(--ink);font-size:15px;line-height:1.55;
+  grid-template:"top top top top" 48px "parts stage body tabs" minmax(0,1fr) "parts hint body tabs" auto / 216px minmax(0,1fr) 300px 72px}
+body.no-parts{grid-template-columns:0 minmax(0,1fr) 300px 72px}
+body.no-side{grid-template-columns:216px minmax(0,1fr) 0 72px}
+body.no-parts.no-side{grid-template-columns:0 minmax(0,1fr) 0 72px}
+.no-parts #parts,.no-side #body{display:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:7px;background:#fff;cursor:pointer}
+button:hover{border-color:var(--act)}button:disabled{opacity:.45;cursor:default;border-color:var(--line)}
+button.main{background:var(--act);border-color:var(--act);color:var(--act-ink)}
+button.danger{color:var(--bad)}
+:focus-visible{outline:3px solid #78a6ea;outline-offset:1px}
+h1{font-size:18px;margin:0;white-space:nowrap}h2{font-size:17px;margin:0 0 8px}h3{font-size:14px;margin:18px 0 6px;color:var(--soft);font-weight:600}p{margin:0 0 10px}
+.grow{flex:1}
+#top{grid-area:top;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line)}
+#version{font-size:13px;color:var(--soft);white-space:nowrap}
+#btn-parts[aria-pressed=true]{background:var(--act-soft);border-color:var(--act)}
+#parts{grid-area:parts;overflow-y:auto;padding:4px 12px 16px;border-right:1px solid var(--line)}
+#parts summary{cursor:pointer;padding:10px 0 6px;font-weight:600}
+#parts .part{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;margin-bottom:6px;padding:4px 8px;text-align:left}
+#parts .part svg{width:62px;height:30px;flex:none}
+#parts .part[aria-pressed=true]{background:var(--act-soft);border-color:var(--act);box-shadow:inset 0 0 0 1px var(--act)}
+#stage{grid-area:stage;overflow:hidden;background:var(--mat);position:relative}
+#svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:default;font-family:inherit}
+#svg.placing{cursor:crosshair}#svg.panning{cursor:grabbing}
+#hint{grid-area:hint;display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;border-top:1px solid var(--line)}
+#hint p{flex:1;margin:0;line-height:1.4}#hint.bad p{color:var(--bad);font-weight:600}
+#hint-actions,#zoom{display:flex;gap:6px;flex:none}#hint-actions:empty{display:none}
+#body{grid-area:body;overflow-y:auto;padding:14px 16px 24px;border-left:1px solid var(--line)}
+#tabs{grid-area:tabs;display:flex;flex-direction:column;gap:2px;padding:8px 4px;border-left:1px solid var(--line);background:var(--sunk)}
+#tabs button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:7px 2px;min-height:54px;border:0;background:none;font-size:13px;line-height:1.3}
+#tabs button[aria-pressed=true]{background:#fff;color:var(--act);font-weight:600}
+#tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#tabs .badge{position:absolute;top:3px;right:8px;min-width:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#fff;font-size:12px;line-height:18px}
+#tabs .phone{display:none}
+.field{display:block;margin:0 0 12px}.field>span{display:block;margin-bottom:3px;color:var(--soft);font-size:14px}
+.field input:not([type=checkbox],[type=range]),.field select,textarea{width:100%;min-height:38px;padding:4px 9px;border:1px solid var(--line);border-radius:7px;background:#fff}
+.field input[type=range]{width:100%}
+.pair{display:flex;gap:6px}.pair select{width:84px!important}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.row button{padding:4px 10px}.row button[aria-pressed=true]{background:var(--act-soft);border-color:var(--act)}
+.sw{width:15px;height:15px;border-radius:50%;border:1px solid #0005;display:inline-block;vertical-align:-2px;margin-right:6px}
+.check{display:flex;gap:9px;align-items:flex-start;padding:7px 0;cursor:pointer}.check input{width:19px;height:19px;margin:2px 0 0;flex:none;accent-color:var(--act)}
+.check small,.note{display:block;color:var(--soft);font-size:14px;line-height:1.5}
+table{border-collapse:collapse;width:100%;margin-bottom:12px}td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}td:first-child{color:var(--soft);padding-right:12px;white-space:nowrap}
+.issue{display:block;width:100%;text-align:left;margin-bottom:8px;padding:9px 11px}.issue b{display:block}.issue.error b{color:var(--bad)}.issue.warn b{color:var(--warn)}
+ol,ul{padding-left:22px;margin:0 0 12px}li{margin-bottom:6px}
+textarea{height:80px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+#file{display:none}
+@media(max-width:1000px) and (min-width:721px){body,body.no-parts{grid-template-columns:184px minmax(0,1fr) 264px 64px}body.no-parts{grid-template-columns:0 minmax(0,1fr) 264px 64px}body.no-side{grid-template-columns:184px minmax(0,1fr) 0 64px}}
+@media(max-width:720px){
+  body,body.no-parts,body.no-side,body.no-parts.no-side{grid-template:"top" 46px "stage" minmax(0,1fr) "hint" auto "body" auto "tabs" 56px / minmax(0,1fr)}
+  .desk{display:none}#top{padding:0 10px}h1{font-size:16px}
+  #parts,#body{grid-area:body;display:none!important;height:36dvh;border:0;border-top:1px solid var(--line)}
+  body.m-parts #parts,body.m-side #body{display:block!important}
+  body.m-parts #parts{display:grid!important;grid-template-columns:1fr 1fr;gap:0 10px;align-content:start}
+  #hint{flex-wrap:wrap;padding:6px 10px;gap:6px}#hint p{flex:1 1 100%;font-size:14px}#hint-actions{flex:1}#zoom{margin-left:auto}
+  #hint button,.row button{min-height:42px}
+  #tabs{flex-direction:row;border:0;border-top:1px solid var(--line);padding:2px}#tabs button{flex:1;min-height:50px;padding:3px 0}#tabs .phone{display:flex}
+  input,select,textarea{font-size:16px!important}
+}
+.hit{fill:none;stroke:#000;stroke-opacity:0;stroke-width:16;stroke-linecap:round;pointer-events:stroke;cursor:pointer}.hit.fat{stroke-width:26}
+.lb{font-weight:600;fill:#1d2829}
+</style>
+</head>
+<body>
+<header id="top">
+  <h1>ซิมเบรดบอร์ด</h1><span id="version">รุ่นทดสอบ 0.1.0</span>
+  <span class="grow"></span>
+  <button id="btn-parts" class="desk" aria-pressed="true">อุปกรณ์</button>
+  <button id="btn-undo" title="ย้อนกลับ (Ctrl+Z)">ย้อนกลับ</button>
+  <button id="btn-redo" title="ทำซ้ำ (Ctrl+Y)">ทำซ้ำ</button>
+</header>
+<nav id="parts" aria-label="อุปกรณ์"></nav>
+<main id="stage"><svg id="svg" role="img" aria-label="แผ่นเบรดบอร์ด"></svg></main>
+<div id="hint"><p id="hint-text" role="status"></p><span id="hint-actions"></span>
+  <span id="zoom"><button id="z-out" aria-label="ซูมออก">−</button><button id="z-fit">พอดีจอ</button><button id="z-in" aria-label="ซูมเข้า">+</button></span></div>
+<section id="body"></section>
+<nav id="tabs" aria-label="แผงข้อมูล"></nav>
+<script>
+'use strict';
+{
+// ===== board.js =====
+// แผ่นเบรดบอร์ด: ตำแหน่งรู และรูไหนต่อถึงกันข้างใน
+// 1 ช่องรู = 0.1 นิ้ว (2.54 มม.) = U หน่วยในภาพ
+const U = 20;
+const ROW_Y = { j: 4, i: 5, h: 6, g: 7, f: 8, e: 11, d: 12, c: 13, b: 14, a: 15 };
+const RAIL_Y = { 'T+': 0, 'T-': 1, 'B+': 18, 'B-': 19 };
+const RAIL_NAME = { 'T+': 'ราง + บน', 'T-': 'ราง − บน', 'B+': 'ราง + ล่าง', 'B-': 'ราง − ล่าง' };
+const BOARD_SIZES = {
+  full: { cols: 63, groups: 10, railStart: 3, label: 'เต็มแผ่น 830 รู' },
+  half: { cols: 30, groups: 5, railStart: 1, label: 'ครึ่งแผ่น 400 รู' },
+};
+
+function makeBoard(cfg) {
+  const size = BOARD_SIZES[cfg.size];
+  // แผ่นครึ่งรางไฟยาวต่อกันตลอดอยู่แล้ว จึงตัดกลางได้เฉพาะแผ่นเต็ม
+  const split = cfg.split && cfg.size === 'full';
+  const holes = new Map(), grid = new Map(), strips = new Map();
+  const add = (id, col, row, strip, name) => {
+    const h = { id, col, row, x: col * U, y: row * U, strip, name };
+    holes.set(id, h);
+    grid.set(col + ',' + row, h);
+    if (!strips.has(strip)) strips.set(strip, []);
+    strips.get(strip).push(h);
+  };
+  for (const [r, y] of Object.entries(ROW_Y))
+    for (let c = 1; c <= size.cols; c++) add(r + c, c, y, (y < 10 ? 'U' : 'L') + c, r + c);
+  for (const [r, y] of Object.entries(RAIL_Y))
+    for (let i = 0; i < size.groups * 5; i++) {
+      const g = Math.floor(i / 5);
+      const half = split ? (g < size.groups / 2 ? '<' : '>') : '';
+      add(r + (i + 1), size.railStart + g * 6 + (i % 5), y, r + half, `${RAIL_NAME[r]} ช่อง ${i + 1}`);
+    }
+  return {
+    size, split, holes, strips, cols: size.cols,
+    at: (col, row) => grid.get(col + ',' + row),
+    // หารูที่ใกล้จุด (x, y) ที่สุด ภายในระยะ max หน่วย
+    nearest(x, y, max = U * 0.75) {
+      const c = Math.round(x / U), r = Math.round(y / U);
+      let best = null, bd = max;
+      for (let i = c - 1; i <= c + 1; i++) for (let k = r - 1; k <= r + 1; k++) {
+        const h = grid.get(i + ',' + k);
+        if (!h) continue;
+        const d = Math.hypot(h.x - x, h.y - y);
+        if (d <= bd) { bd = d; best = h; }
+      }
+      return best;
+    },
+  };
+}
+
+function stripName(strip) {
+  if (/^[TB]/.test(strip)) {
+    const side = strip.endsWith('<') ? ' ครึ่งซ้าย' : strip.endsWith('>') ? ' ครึ่งขวา' : '';
+    return RAIL_NAME[strip.slice(0, 2)] + side;
+  }
+  const n = strip.slice(1);
+  return strip[0] === 'U' ? `แถว ${n} (f–j)` : `แถว ${n} (a–e)`;
+}
+
+// รวมแถบโลหะที่สายจัมเปอร์เชื่อมถึงกันให้เป็น "จุดต่อ" เดียว
+function makeNets(board, parts) {
+  const parent = new Map();
+  const find = (s) => {
+    while (parent.has(s)) s = parent.get(s);
+    return s;
+  };
+  for (const p of parts) if (PARTS[p.type].conductor) {
+    const a = find(board.holes.get(p.pins[0]).strip), b = find(board.holes.get(p.pins[1]).strip);
+    if (a !== b) parent.set(a, b);
+  }
+  return {
+    of: (holeId) => find(board.holes.get(holeId).strip),
+    strips: (net) => [...board.strips.keys()].filter((s) => find(s) === net),
+  };
+}
+
+// ตรวจการต่อจากโครงสร้างอย่างเดียว ยังไม่คำนวณแรงดันหรือกระแส
+function checkCircuit(board, parts) {
+  const out = [], nets = makeNets(board, parts);
+  const add = (level, text, why, id) => out.push({ level, text, why, id });
+  const pinsInStrip = new Map(), pinsInNet = new Map();
+  const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+  for (const p of parts) for (const h of p.pins) {
+    bump(pinsInStrip, board.holes.get(h).strip);
+    if (!PARTS[p.type].conductor) bump(pinsInNet, nets.of(h));
+  }
+  const supplies = parts.filter((p) => p.type === 'supply');
+  for (const p of parts) {
+    const def = PARTS[p.type];
+    if (def.conductor) {
+      for (const h of p.pins) if (pinsInStrip.get(board.holes.get(h).strip) === 1)
+        add('info', `ปลายสาย ${p.name} ที่ ${board.holes.get(h).name} ยังไม่เจอขาอื่น`, 'แถบโลหะตรงนั้นมีแค่สายเส้นนี้เสียบอยู่ ไฟจึงไปต่อไม่ได้', p.id);
+      continue;
+    }
+    const [a, b] = p.pins.map(nets.of);
+    if (a === b) {
+      if (p.type === 'supply') add('error', `${p.name} ลัดวงจร`, 'ขั้ว + กับ − ต่อถึงกันโดยตรง กระแสจะพุ่งสูงมาก ของจริงห้ามเปิดไฟ', p.id);
+      else add('warn', `ขาทั้งสองของ ${p.name} อยู่จุดเดียวกัน`, 'รูที่เสียบต่อถึงกันอยู่แล้ว กระแสจะอ้อมไปทางโลหะ ไม่ผ่านตัวอุปกรณ์ ลองย้ายขาหนึ่งไปอีกแถว', p.id);
+      continue;
+    }
+    p.pins.forEach((h, i) => {
+      if (pinsInNet.get(nets.of(h)) === 1)
+        add('info', `${p.name} ขา ${def.pins[i]} ยังไม่ต่อกับอุปกรณ์อื่น`, `เสียบอยู่ที่ ${board.holes.get(h).name} แต่ยังไม่ครบวงจร`, p.id);
+    });
+    if (p.type === 'led') for (const s of supplies) {
+      const [sp, sn] = s.pins.map(nets.of);
+      if ((a === sp && b === sn) || (a === sn && b === sp))
+        add('error', `${p.name} ต่อตรงกับ ${s.name}`, 'ไม่มีตัวต้านทานช่วยจำกัดกระแส LED ของจริงเสียได้ทันที ใส่ตัวต้านทานคั่นก่อน', p.id);
+    }
+  }
+  if (parts.length && !supplies.length) add('info', 'ยังไม่มีแหล่งจ่ายไฟ', 'วงจรจะทำงานได้ต้องมีแหล่งจ่าย อยู่ในหมวดแหล่งจ่าย', null);
+  const rank = { error: 0, warn: 1, info: 2 };
+  return out.sort((x, y) => rank[x.level] - rank[y.level]);
+}
+
+// ===== parts.js =====
+// รายการอุปกรณ์ทั้งหมด เพิ่มอุปกรณ์ใหม่ = เพิ่มหนึ่งก้อนใน PARTS (ดู docs/ADD-PART.md)
+// draw(L, props) วาดในแกนของตัวเอง: ขาแรกอยู่ (0,0) ขาสองอยู่ (L,0)
+const CATEGORIES = [
+  { id: 'connect', name: 'สายต่อ' },
+  { id: 'power', name: 'แหล่งจ่าย' },
+  { id: 'passive', name: 'ตัวต้านทาน' },
+  { id: 'semi', name: 'ไดโอดและ LED' },
+];
+
+const WIRE_COLORS = {
+  auto: ['อัตโนมัติ', null], red: ['แดง', '#d3302f'], black: ['ดำ', '#2b2d30'], blue: ['น้ำเงิน', '#2467c9'],
+  green: ['เขียว', '#2c9350'], yellow: ['เหลือง', '#e9b91c'], orange: ['ส้ม', '#e67422'], white: ['ขาว', '#eef0ee'],
+};
+const LED_COLORS = {
+  red: ['แดง', '#e5352d'], green: ['เขียว', '#35b04a'], yellow: ['เหลือง', '#f0bf26'], blue: ['น้ำเงิน', '#2f6fe4'], white: ['ขาว', '#e9eff5'],
+};
+const BAND = [
+  ['ดำ', '#1c1c1c'], ['น้ำตาล', '#7a4320'], ['แดง', '#cc2a22'], ['ส้ม', '#ec7a1c'], ['เหลือง', '#eec81e'],
+  ['เขียว', '#2f8f46'], ['น้ำเงิน', '#2a5fbe'], ['ม่วง', '#7c46a8'], ['เทา', '#85888c'], ['ขาว', '#f5f5f2'],
+];
+const GOLD = ['ทอง', '#c79a35'], SILVER = ['เงิน', '#b9bec4'];
+const E24 = [10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91];
+
+function nearestE24(ohm) {
+  const e = Math.floor(Math.log10(ohm)) - 1;
+  let best = null;
+  for (const k of [e - 1, e, e + 1]) for (const m of E24) {
+    const v = Number((m * 10 ** k).toPrecision(2));
+    if (best === null || Math.abs(v - ohm) < Math.abs(best - ohm)) best = v;
+  }
+  return best;
+}
+function resistorBands(ohm) {
+  const v = nearestE24(ohm);
+  const exp = Math.floor(Math.log10(v) + 1e-9) - 1;
+  const digits = Math.round(v / 10 ** exp);
+  const mult = exp >= 0 ? BAND[exp] : exp === -1 ? GOLD : SILVER;
+  return [BAND[Math.floor(digits / 10)], BAND[digits % 10], mult, GOLD];
+}
+function fmtOhm(v) {
+  const [n, u] = v >= 1e6 ? [v / 1e6, 'MΩ'] : v >= 1e3 ? [v / 1e3, 'kΩ'] : [v, 'Ω'];
+  return `${Number(n.toPrecision(4))} ${u}`;
+}
+
+const lead = (x1, x2) =>
+  `<path d="M${x1} 0H${x2}" stroke="#6f767c" stroke-width="4" stroke-linecap="round"/><path d="M${x1} -.6H${x2}" stroke="#d5dade" stroke-width="2" stroke-linecap="round"/>`;
+const options = (o) => Object.entries(o).map(([v, x]) => [v, x[0], x[1]]);
+
+const PARTS = {
+  wire: {
+    name: 'สายจัมเปอร์', prefix: 'W', cat: 'connect', pins: ['ปลาย 1', 'ปลาย 2'],
+    conductor: true, repeat: true, minSpan: 1, maxSpan: Infinity,
+    fields: [{ key: 'color', label: 'สีสาย', kind: 'swatch', options: options(WIRE_COLORS), def: 'auto' }],
+    about: 'เชื่อมสองจุดให้เป็นจุดเดียวกัน เหมือนต่อแถบโลหะให้ยาวขึ้น',
+    how: 'สีไม่มีผลกับไฟ แต่ใช้แดงกับฝั่ง + และดำกับฝั่ง − จะไล่วงจรง่ายกว่ามาก แบบอัตโนมัติเลือกสีตามรางไฟให้',
+  },
+  supply: {
+    name: 'แหล่งจ่าย DC', prefix: 'PS', cat: 'power', pins: ['+', '−'], bench: true, minSpan: 1, maxSpan: Infinity,
+    fields: [
+      { key: 'volt', label: 'แรงดัน', kind: 'number', unit: 'V', min: 0, max: 60, step: 0.1, def: 5 },
+      { key: 'limit', label: 'จำกัดกระแส', kind: 'number', unit: 'mA', min: 1, max: 5000, step: 1, def: 100 },
+    ],
+    summary: (p) => `${p.volt} V`,
+    about: 'จ่ายไฟให้วงจร สายแดงคือ + สายดำคือ −',
+    how: 'เสียบสายแดงที่ราง + และสายดำที่ราง − แล้วค่อยดึงไฟจากรางไปใช้ ตั้งจำกัดกระแสไว้ต่ำก่อนเสมอ ถ้าต่อผิดเครื่องจะช่วยลดความเสียหาย',
+  },
+  resistor: {
+    name: 'ตัวต้านทาน', prefix: 'R', cat: 'passive', pins: ['1', '2'], minSpan: 3, maxSpan: 12,
+    fields: [{ key: 'ohm', label: 'ค่าความต้านทาน', kind: 'ohm', min: 0.1, max: 1e8, def: 470, presets: [100, 220, 330, 470, 1000, 4700, 10000, 100000] }],
+    summary: (p) => fmtOhm(p.ohm),
+    about: 'จำกัดกระแสหรือแบ่งแรงดัน ไม่มีขั้ว เสียบกลับด้านได้',
+    how: 'อ่านค่าจากแถบสี เริ่มจากฝั่งตรงข้ามแถบทอง ขาทั้งสองต้องอยู่คนละแถวกัน',
+    draw(L, p) {
+      const m = L / 2, b = resistorBands(p.ohm);
+      const xs = [-15, -6, 3, 16], hs = [9.4, 7.6, 7.6, 9.4];
+      return lead(0, L) +
+        `<path d="M${m - 25} 0c0-7 3-10 8-10 5 0 6 2 10 2h14c4 0 5-2 10-2 5 0 8 3 8 10s-3 10-8 10c-5 0-6-2-10-2h-14c-4 0-5 2-10 2-5 0-8-3-8-10z" fill="#dcbf8f" stroke="#927448" stroke-width="1"/>` +
+        b.map((c, i) => `<rect x="${m + xs[i] - 2.2}" y="${-hs[i]}" width="4.4" height="${hs[i] * 2}" fill="${c[1]}"/>`).join('') +
+        `<path d="M${m - 18} -6.2H${m + 18}" stroke="#fff" stroke-opacity=".38" stroke-width="2.4" stroke-linecap="round"/>`;
+    },
+  },
+  diode: {
+    name: 'ไดโอด', prefix: 'D', cat: 'semi', pins: ['A (+)', 'K (−)'], polar: true, minSpan: 3, maxSpan: 12,
+    fields: [{ key: 'model', label: 'เบอร์', kind: 'select', def: '1N4004', options: ['1N4001', '1N4004', '1N4007'].map((x) => [x, x]) }],
+    summary: (p) => p.model,
+    about: 'ให้กระแสไหลทางเดียว จาก A ไป K ใช้กันต่อไฟกลับขั้วได้',
+    how: 'ขาฝั่งแถบสีเงินคือ K กระแสไหลเข้าทาง A แล้วออกทาง K',
+    draw: (L) => dBody(L, '#2a2c2f', '#0f1011', '#ced4d9'),
+  },
+  zener: {
+    name: 'ซีเนอร์ไดโอด', prefix: 'Z', cat: 'semi', pins: ['A (+)', 'K (−)'], polar: true, minSpan: 3, maxSpan: 12,
+    fields: [{
+      key: 'model', label: 'เบอร์', kind: 'select', def: '1N4733A',
+      options: [['1N4728A', 3.3], ['1N4730A', 3.9], ['1N4732A', 4.7], ['1N4733A', 5.1], ['1N4734A', 5.6], ['1N4735A', 6.2], ['1N4739A', 9.1], ['1N4742A', 12]].map(([m, v]) => [m, `${m} (${v} V)`]),
+    }],
+    summary: (p) => p.model,
+    about: 'ใช้รักษาแรงดันให้ใกล้ค่าคงที่ โดยต่อกลับขั้ว',
+    how: 'งานรักษาแรงดันให้ขา K (ฝั่งแถบดำ) อยู่ด้าน + และต้องมีตัวต้านทานอนุกรมเสมอ',
+    draw: (L) => dBody(L, '#d9772f', '#8d4313', '#1d1d1d'),
+  },
+  led: {
+    name: 'LED', prefix: 'LED', cat: 'semi', pins: ['A (+)', 'K (−)'], polar: true, minSpan: 1, maxSpan: 5,
+    fields: [{ key: 'color', label: 'สี', kind: 'swatch', options: options(LED_COLORS), def: 'red' }],
+    summary: (p) => 'สี' + LED_COLORS[p.color][0],
+    about: 'ไดโอดเปล่งแสง ติดเมื่อกระแสไหลจาก A ไป K',
+    how: 'ขายาวคือ A (+) ขอบตัดเรียบคือฝั่ง K (−) ต้องมีตัวต้านทานอนุกรมเสมอ',
+    draw(L, p) {
+      const m = L / 2, c = LED_COLORS[p.color][1];
+      return lead(0, L) +
+        `<path d="M${m + 16} -11.5V11.5A19.7 19.7 0 1 1 ${m + 16} -11.5z" fill="${c}" fill-opacity=".86" stroke="#000" stroke-opacity=".38" stroke-width="1.2"/>` +
+        `<circle cx="${m}" r="13.5" fill="${c}" stroke="#fff" stroke-opacity=".35"/><ellipse cx="${m - 5}" cy="-6" rx="5" ry="3.4" fill="#fff" fill-opacity=".65"/>`;
+    },
+  },
+};
+function dBody(L, fill, edge, band) {
+  const m = L / 2;
+  return lead(0, L) + `<rect x="${m - 21}" y="-10.5" width="42" height="21" rx="3" fill="${fill}" stroke="${edge}"/>` +
+    `<rect x="${m + 9}" y="-10.5" width="6" height="21" fill="${band}"/><path d="M${m - 17} -6H${m + 6}" stroke="#fff" stroke-opacity=".3" stroke-width="2.6" stroke-linecap="round"/>`;
+}
+
+function cleanProps(type, src) {
+  const out = {};
+  for (const f of PARTS[type].fields) {
+    const v = src && src[f.key];
+    if (f.options) out[f.key] = f.options.some((o) => o[0] === v) ? v : f.def;
+    else out[f.key] = typeof v === 'number' && isFinite(v) ? Math.min(f.max, Math.max(f.min, v)) : f.def;
+  }
+  return out;
+}
+function wireColor(part) {
+  if (part.props.color !== 'auto') return WIRE_COLORS[part.props.color][1];
+  const s = part.pins.map((h) => (/^[TB][+-]/.test(h) ? h[1] : ''));
+  if (s.includes('+')) return WIRE_COLORS.red[1];
+  if (s.includes('-')) return WIRE_COLORS.black[1];
+  return ['green', 'yellow', 'orange', 'blue'].map((c) => WIRE_COLORS[c][1])[(parseInt(part.name.slice(1), 10) || 0) % 4];
+}
+
+// ===== store.js =====
+// ข้อมูลวงจร: เพิ่ม แก้ ย้อนกลับ บันทึก เปิดไฟล์
+const DEFAULT_BOARD = { size: 'full', split: false };
+const DEFAULT_PREFS = { labels: true, xray: false, hover: true, curve: 60 };
+const KEY = 'breadboard-sim';
+
+const EXAMPLES = [{
+  name: 'ไฟ LED หนึ่งดวง',
+  note: 'แหล่งจ่าย 5 V ผ่านตัวต้านทาน 330 Ω ไป LED',
+  data: {
+    board: DEFAULT_BOARD,
+    parts: [
+      { type: 'supply', pins: ['T+1', 'T-2'], props: { volt: 5, limit: 100 } },
+      { type: 'wire', pins: ['T+6', 'j10'], props: { color: 'auto' } },
+      { type: 'resistor', pins: ['h10', 'h15'], props: { ohm: 330 } },
+      { type: 'led', pins: ['g15', 'g17'], props: { color: 'red' } },
+      { type: 'wire', pins: ['j17', 'T-13'], props: { color: 'auto' } },
+    ],
+  },
+}];
+
+// รับข้อมูลจากไฟล์หรือที่บันทึกไว้ ตัดสิ่งที่ผิดรูปแบบทิ้ง แล้วบอกจำนวนที่ตัด
+function cleanCircuit(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.parts)) return null;
+  const b = raw.board || {};
+  const board = { size: b.size === 'half' ? 'half' : 'full', split: b.split === true };
+  const geo = makeBoard(board), used = new Set(), out = { board, parts: [] };
+  let dropped = 0;
+  for (const p of raw.parts) {
+    const def = p && Object.hasOwn(PARTS, p.type) ? PARTS[p.type] : null;
+    const ok = def && Array.isArray(p.pins) && p.pins.length === def.pins.length &&
+      p.pins.every((h) => geo.holes.has(h) && !used.has(h)) && new Set(p.pins).size === p.pins.length && !spanError(geo, p.type, p.pins);
+    if (!ok) { dropped++; continue; }
+    p.pins.forEach((h) => used.add(h));
+    const part = { id: 'p' + out.parts.length, type: p.type, name: '', pins: [...p.pins], props: cleanProps(p.type, p.props) };
+    const name = typeof p.name === 'string' ? p.name.trim().slice(0, 12) : '';
+    part.name = name && !out.parts.some((q) => q.name === name) ? name : nextName(out.parts, p.type);
+    if (def.bench) {
+      const okPos = Array.isArray(p.pos) && p.pos.length === 2 && p.pos.every((n) => Number.isFinite(n) && Math.abs(n) < 5000);
+      part.pos = okPos ? [...p.pos] : benchPos(out.parts);
+    }
+    out.parts.push(part);
+  }
+  return { circuit: out, dropped };
+}
+function nextName(parts, type) {
+  const pre = PARTS[type].prefix, used = new Set(parts.map((p) => p.name));
+  let n = 1;
+  while (used.has(pre + n)) n++;
+  return pre + n;
+}
+function nextId(parts) {
+  let n = parts.length;
+  while (parts.some((p) => p.id === 'p' + n)) n++;
+  return 'p' + n;
+}
+function benchPos(parts) {
+  // วางเหนือแผ่น เรียงไปทางขวา แผ่นจะได้ใช้ความกว้างจอเต็มที่
+  let x = 0;
+  while (parts.some((p) => p.pos && Math.abs(p.pos[0] - x) < 170 && Math.abs(p.pos[1] + 190) < 120)) x += 180;
+  return [x, -190];
+}
+function spanError(geo, type, pins) {
+  const d = PARTS[type], [a, b] = pins.map((h) => geo.holes.get(h));
+  const span = Math.hypot(a.col - b.col, a.row - b.row);
+  if (span < d.minSpan - 0.01) return `ขา${d.name}ชิดเกินไป ต้องห่างอย่างน้อย ${d.minSpan} ช่อง`;
+  if (span > d.maxSpan + 0.01) return `ขา${d.name}ยาวไม่ถึง ห่างได้ไม่เกิน ${d.maxSpan} ช่อง ใช้สายจัมเปอร์ช่วย`;
+  return null;
+}
+
+const store = {
+  circuit: { board: { ...DEFAULT_BOARD }, parts: [] },
+  prefs: { ...DEFAULT_PREFS },
+  geo: makeBoard(DEFAULT_BOARD),
+  undoStack: [], redoStack: [], listeners: [], saveOk: true, firstRun: true,
+  get parts() { return this.circuit.parts; },
+  part(id) { return this.parts.find((p) => p.id === id); },
+  occupant(hole, exceptId) { return this.parts.find((p) => p.id !== exceptId && p.pins.includes(hole)); },
+  // เหตุผลที่วางไม่ได้ หรือ null ถ้าวางได้
+  pinError(type, pins, exceptId) {
+    if (pins.some((h) => !h)) return 'ขาต้องลงรูให้ครบทุกขา';
+    if (new Set(pins).size < pins.length) return 'สองขาอยู่รูเดียวกันไม่ได้';
+    for (const h of pins) {
+      const o = this.occupant(h, exceptId);
+      if (o) return `${this.geo.holes.get(h).name} มี ${o.name} เสียบอยู่แล้ว หนึ่งรูเสียบได้ขาเดียว ใช้รูอื่นในแถวเดียวกันแทนได้`;
+    }
+    return spanError(this.geo, type, pins);
+  },
+  change(fn) {
+    const before = JSON.stringify(this.circuit);
+    fn(this.circuit);
+    if (JSON.stringify(this.circuit) === before) return;
+    this.undoStack.push(before);
+    if (this.undoStack.length > 200) this.undoStack.shift();
+    this.redoStack = [];
+    this.refresh();
+  },
+  step(from, to) {
+    if (!from.length) return;
+    to.push(JSON.stringify(this.circuit));
+    this.circuit = JSON.parse(from.pop());
+    this.refresh();
+  },
+  undo() { this.step(this.undoStack, this.redoStack); },
+  redo() { this.step(this.redoStack, this.undoStack); },
+  refresh() {
+    this.geo = makeBoard(this.circuit.board);
+    this.save();
+    this.listeners.forEach((f) => f());
+  },
+  addPart(type, pins, props) {
+    const part = { id: nextId(this.parts), type, name: nextName(this.parts, type), pins, props: cleanProps(type, props) };
+    if (PARTS[type].bench) part.pos = benchPos(this.parts);
+    this.change((c) => c.parts.push(part));
+    return part;
+  },
+  setBoard(cfg) {
+    const next = { ...this.circuit.board, ...cfg }, geo = makeBoard(next);
+    const bad = this.parts.filter((p) => p.pins.some((h) => !geo.holes.has(h)) || spanError(geo, p.type, p.pins));
+    if (bad.length) return `เปลี่ยนไม่ได้ เพราะ ${bad.slice(0, 4).map((p) => p.name).join(', ')}${bad.length > 4 ? ' และอื่นๆ' : ''} จะหลุดออกนอกแผ่น ย้ายหรือลบก่อน`;
+    this.change((c) => { c.board = next; });
+    return null;
+  },
+  load(raw) {
+    const r = cleanCircuit(raw);
+    if (r) this.change((c) => { c.board = r.circuit.board; c.parts = r.circuit.parts; });
+    return r;
+  },
+  toFile() { return JSON.stringify({ app: KEY, format: 1, ...this.circuit }, null, 2); },
+  save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ circuit: this.circuit, prefs: this.prefs }));
+      this.saveOk = true;
+    } catch { this.saveOk = false; }
+  },
+  restore() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (!s) return;
+      this.firstRun = false;
+      const r = cleanCircuit(s.circuit);
+      if (r) this.circuit = r.circuit;
+      for (const k in DEFAULT_PREFS) if (s.prefs && typeof s.prefs[k] === typeof DEFAULT_PREFS[k]) this.prefs[k] = s.prefs[k];
+      this.geo = makeBoard(this.circuit.board);
+    } catch { /* ไม่มีของเดิมหรืออ่านไม่ได้ เริ่มแผ่นเปล่า */ }
+  },
+};
+
+// ===== view.js =====
+// ภาพและการสัมผัส: วาดแผ่น อุปกรณ์ ซูม เลื่อน วาง ย้าย
+const view = {
+  tx: 0, ty: 0, k: 1,
+  mode: 'select', placeType: null, placeProps: {}, firstPin: null,
+  selected: null, hole: null, hover: null, cursor: null, drag: null,
+  onSelect() {}, onHint() {},
+};
+const svg = document.getElementById('svg');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const LEFT = -0.6 * U;
+const boardW = () => (store.geo.cols + 2.2) * U;
+
+svg.innerHTML = `
+<defs>
+  <linearGradient id="abs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8f7f2"/><stop offset="1" stop-color="#e8e7e0"/></linearGradient>
+  <linearGradient id="case" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5358"/><stop offset="1" stop-color="#2d3438"/></linearGradient>
+  <pattern id="mat" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="1.2"/></pattern>
+</defs>
+<g id="world"><rect x="-6000" y="-6000" width="12000" height="12000" fill="url(#mat)"/>
+<g id="l-board"></g><g id="l-xray"></g><g id="l-net"></g><g id="l-parts"></g><g id="l-top"></g></g>`;
+const L = Object.fromEntries(['world', 'l-board', 'l-xray', 'l-net', 'l-parts', 'l-top'].map((i) => [i.replace('l-', ''), document.getElementById(i)]));
+
+// ---------- วาด ----------
+let boardKey = '';
+function drawBoard() {
+  const key = JSON.stringify(store.circuit.board);
+  if (key === boardKey) return;
+  boardKey = key;
+  const g = store.geo, w = boardW(), top = -1.7 * U, h = 22.4 * U;
+  let holes = '', rims = '';
+  for (const p of g.holes.values()) {
+    holes += `M${p.x - 3.4} ${p.y - 3.4}h6.8v6.8h-6.8z`;
+    rims += `M${p.x - 4.6} ${p.y + 4.6}h9.2v-9.2`;
+  }
+  let t = '';
+  for (let c = 1; c <= g.cols; c++) if (c === 1 || c % 5 === 0)
+    t += `<text x="${c * U}" y="${3 * U + 4}">${c}</text><text x="${c * U}" y="${16 * U + 6}">${c}</text>`;
+  for (const [r, y] of Object.entries(ROW_Y))
+    t += `<text x="${0.1 * U}" y="${y * U + 5}">${r}</text><text x="${(g.cols + 0.9) * U}" y="${y * U + 5}">${r}</text>`;
+  let rails = '';
+  for (const [r, y] of Object.entries(RAIL_Y)) {
+    const pos = r[1] === '+', col = pos ? '#cf3730' : '#2a62b8', ly = (y + (pos ? -0.55 : 0.55)) * U;
+    const xs = [...g.holes.values()].filter((q) => q.id.startsWith(r)).map((q) => q.x);
+    const a = xs[0] - 10, b = xs.at(-1) + 10, m = (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2;
+    rails += `<path d="M${a} ${ly}H${g.split ? m - 13 : b}${g.split ? `M${m + 13} ${ly}H${b}` : ''}" stroke="${col}" stroke-width="2"/>`;
+    for (const x of [a - 9, b + 9]) rails += `<text x="${x}" y="${y * U + 6}" fill="${col}" font-size="18" font-weight="700">${pos ? '+' : '−'}</text>`;
+  }
+  L.board.innerHTML = `<rect x="${LEFT + 5}" y="${top + 9}" width="${w}" height="${h}" rx="7" fill="#000" opacity=".22"/>
+    <rect x="${LEFT}" y="${top}" width="${w}" height="${h}" rx="7" fill="url(#abs)" stroke="#bdbcb3"/>
+    <rect x="${LEFT}" y="${9 * U}" width="${w}" height="${U}" fill="#d3d2ca"/><path d="M${LEFT} ${9 * U}h${w}" stroke="#aeada4"/>
+    <path d="M${LEFT} ${2.3 * U}h${w}M${LEFT} ${16.7 * U}h${w}" stroke="#cbcac1"/>
+    ${rails}<g fill="#76766f" font-size="15" text-anchor="middle">${t}</g>
+    <path d="${rims}" fill="none" stroke="#fff"/><path d="${holes}" fill="#33352f"/>`;
+}
+
+const pinXY = (h) => { const p = store.geo.holes.get(h); return [p.x, p.y]; };
+function wirePath(a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+  const s = Math.min(1.8 * U, len * 0.3) * (store.prefs.curve / 100) * (dx < 0 || (dx === 0 && dy > 0) ? 1 : -1);
+  return `M${a[0]} ${a[1]}Q${(a[0] + b[0]) / 2 - (dy / len) * s} ${(a[1] + b[1]) / 2 + (dx / len) * s} ${b[0]} ${b[1]}`;
+}
+const benchTerm = (p, i) => [p.pos[0] + (i ? 92 : 44), p.pos[1] + 82];
+function benchPath(p, i, to) {
+  const [x, y] = benchTerm(p, i), dy = Math.min(140, Math.max(35, Math.abs(to[1] - y) * 0.5));
+  return `M${x} ${y}C${x} ${y + dy} ${to[0]} ${to[1] - dy} ${to[0]} ${to[1]}`;
+}
+const cable = (d, color, sel, w = 7) => (sel ? `<path d="${d}" fill="none" stroke="#ffd34d" stroke-width="${w + 8}" stroke-linecap="round"/>` : '') +
+  `<path d="${d}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="${w + 1.6}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.8" stroke-linecap="round"/>`;
+const tip = ([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#aab1b6" stroke="#23282b"/>`;
+
+function drawPart(p, pts, ghost) {
+  const def = PARTS[p.type], sel = !ghost && p.id === view.selected;
+  if (p.type === 'wire') return cable(wirePath(pts[0], pts[1]), wireColor(p), sel) + pts.map(tip).join('');
+  if (def.bench) return pts.map((q, i) => cable(benchPath(p, i, q), i ? '#2b2d30' : '#d3302f', sel) + tip(q)).join('') + drawSupply(p, sel);
+  const [a, b] = pts, len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+  const glow = sel ? `<path d="M0 0H${len}" stroke="#ffd34d" stroke-width="28" stroke-linecap="round" opacity=".75"/>` : '';
+  return `<g transform="translate(${a[0]} ${a[1]}) rotate(${ang})">${glow}${def.draw(len, p.props)}</g>` + pts.map(tip).join('');
+}
+function drawSupply(p, sel) {
+  const [x, y] = p.pos;
+  return `<g transform="translate(${x} ${y})">
+    <rect x="3" y="6" width="150" height="104" rx="8" fill="#000" opacity=".25"/>
+    <rect width="150" height="104" rx="8" fill="url(#case)" stroke="${sel ? '#ffd34d' : '#1a1e20'}" stroke-width="${sel ? 4 : 1}"/>
+    <rect x="10" y="10" width="130" height="40" rx="4" fill="#10201a"/>
+    <text x="20" y="38" font-size="22" fill="#7df0b0" font-weight="600">${esc(p.props.volt)} V</text>
+    <text x="133" y="37" font-size="12" fill="#7df0b0" text-anchor="end">${esc(p.props.limit)} mA</text>
+    <text x="10" y="66" font-size="12" fill="#dfe5e6">${esc(p.name)}</text>
+    <circle cx="44" cy="82" r="10" fill="#d3302f" stroke="#000"/><circle cx="92" cy="82" r="10" fill="#17191a" stroke="#777"/>
+    <text x="64" y="88" font-size="18" fill="#fff" text-anchor="middle">+</text><text x="112" y="88" font-size="18" fill="#fff" text-anchor="middle">−</text></g>`;
+}
+function drawLabel(p, pts) {
+  const def = PARTS[p.type];
+  if (!store.prefs.labels || def.bench || p.type === 'wire') return '';
+  const [a, b] = pts, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, flat = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
+  const off = p.type === 'led' ? 34 : 25;
+  const txt = p.name + (def.summary ? ' ' + def.summary(p.props) : '');
+  // ซูมออกแล้วตัวหนังสือต้องยังอ่านได้ จึงขยายสวนกับการซูม (มีเพดานไม่ให้บังแผ่น)
+  const fs = Math.min(20, Math.max(13, 12 / view.k)), w = txt.length * fs * 0.56 + 8;
+  const x = flat ? mx : mx + off - 8 + w / 2, y = flat ? my - off + 9 - (fs - 13) / 2 : my + 4;
+  return `<rect x="${x - w / 2}" y="${y - fs * 0.95}" width="${w}" height="${fs * 1.3}" rx="4" fill="#fbfbf8" fill-opacity=".93"/><text x="${x}" y="${y}" font-size="${fs}" text-anchor="middle" class="lb">${esc(txt)}</text>`;
+}
+
+function render() {
+  drawBoard();
+  const g = store.geo;
+  L.world.setAttribute('transform', `translate(${view.tx} ${view.ty}) scale(${view.k})`);
+  if (view.selected && !store.part(view.selected)) view.selected = null;
+  if (view.hole && !g.holes.has(view.hole)) view.hole = null;
+  if (view.hover && !g.holes.has(view.hover)) view.hover = null;
+
+  L.xray.innerHTML = store.prefs.xray ? [...g.strips.values()].map((hs) => {
+    const a = hs[0], b = hs.at(-1);
+    return `<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="${/^[TB]\+/.test(a.id) ? '#d3302f' : /^[TB]-/.test(a.id) ? '#2467c9' : '#c08a2c'}" stroke-width="13" stroke-linecap="round" opacity=".42"/>`;
+  }).join('') : '';
+
+  const nets = makeNets(g, store.parts);
+  const focus = view.hole || (store.prefs.hover && !view.drag ? view.hover : null);
+  L.net.innerHTML = focus ? nets.strips(nets.of(focus)).map((s) => {
+    const hs = g.strips.get(s);
+    return `<path d="M${hs[0].x} ${hs[0].y}L${hs.at(-1).x} ${hs.at(-1).y}" stroke="#ffc420" stroke-width="16" stroke-linecap="round" opacity=".5"/>`;
+  }).join('') + (view.hole ? `<circle cx="${pinXY(view.hole)[0]}" cy="${pinXY(view.hole)[1]}" r="8" fill="none" stroke="#1f5fbf" stroke-width="3"/>` : '') : '';
+
+  const d = view.drag && view.drag.preview;
+  const order = (p) => (PARTS[p.type].bench ? 2 : p.type === 'wire' ? 1 : 0);
+  let html = '', labels = '';
+  for (const p of [...store.parts].sort((a, b) => order(a) - order(b))) {
+    const moving = d && d.id === p.id;
+    const q = moving && d.pos ? { ...p, pos: d.pos } : p;
+    const pts = moving && d.pts ? d.pts : p.pins.map(pinXY);
+    const hit = PARTS[p.type].bench
+      ? pts.map((t, i) => `<path d="${benchPath(q, i, t)}" class="hit"/>`).join('')
+      : `<path d="${p.type === 'wire' ? wirePath(pts[0], pts[1]) : `M${pts[0]}L${pts[1]}`}" class="hit${p.type === 'wire' ? '' : ' fat'}"/>`;
+    html += `<g data-id="${p.id}" opacity="${moving && d.error ? 0.45 : 1}">${drawPart(q, pts)}${hit}</g>`;
+    labels += drawLabel(q, pts);
+  }
+  L.parts.innerHTML = html + `<g pointer-events="none">${labels}</g>`;
+
+  let topHtml = '';
+  const sel = store.part(view.selected);
+  if (sel && view.mode === 'select') {
+    const pts = d && d.pts ? d.pts : sel.pins.map(pinXY);
+    topHtml += pts.map((q, i) => `<circle data-lead="${i}" cx="${q[0]}" cy="${q[1]}" r="9" fill="#fff" fill-opacity=".55" stroke="#1f5fbf" stroke-width="3" style="cursor:grab"/>`).join('');
+  }
+  if (d && d.target) topHtml += callout(d.target, d.error);
+  if (view.mode === 'place') {
+    const c = view.cursor && g.holes.get(view.cursor);
+    if (view.firstPin) {
+      const a = pinXY(view.firstPin);
+      topHtml += `<circle cx="${a[0]}" cy="${a[1]}" r="9" fill="none" stroke="#1f5fbf" stroke-width="3"/>`;
+      if (c && c.id !== view.firstPin) {
+        const pins = [view.firstPin, c.id], err = store.pinError(view.placeType, pins);
+        const ghost = { type: view.placeType, name: nextName(store.parts, view.placeType), pins, props: cleanProps(view.placeType, view.placeProps), pos: benchPos(store.parts) };
+        topHtml += `<g opacity="${err ? 0.35 : 0.75}">${drawPart(ghost, pins.map(pinXY), true)}</g>` + callout(c.id, err);
+      }
+    } else if (c) topHtml += callout(c.id, store.occupant(c.id));
+  }
+  L.top.innerHTML = topHtml;
+}
+// ป้ายชื่อรูที่กำลังชี้ ลอยเหนือปลายนิ้วเพื่อไม่ให้นิ้วบัง
+function callout(hole, bad) {
+  const h = store.geo.holes.get(hole), k = 1 / view.k, col = bad ? '#b3261e' : '#1f5fbf';
+  const w = (h.name.length * 8.5 + 20) * k, up = (view.touch ? 62 : 34) * k;
+  return `<g pointer-events="none"><circle cx="${h.x}" cy="${h.y}" r="${Math.max(8, 9 * k)}" fill="none" stroke="${col}" stroke-width="${2.5 * k}"/>
+    <rect x="${h.x - w / 2}" y="${h.y - up - 13 * k}" width="${w}" height="${26 * k}" rx="${6 * k}" fill="${col}"/>
+    <text x="${h.x}" y="${h.y - up + 5 * k}" font-size="${15 * k}" text-anchor="middle" fill="#fff" font-weight="600">${esc(h.name)}</text></g>`;
+}
+let queued = false;
+function redraw() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; render(); });
+}
+
+// ---------- มุมมอง ----------
+function fit(whole = true) {
+  const r = svg.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  let x0 = LEFT, x1 = LEFT + boardW(), y0 = -1.7 * U, y1 = 20.7 * U;
+  for (const p of store.parts) if (p.pos) {
+    x0 = Math.min(x0, p.pos[0]); x1 = Math.max(x1, p.pos[0] + 150);
+    y0 = Math.min(y0, p.pos[1]); y1 = Math.max(y1, p.pos[1] + 110);
+  }
+  const m = 14, ky = (r.height - 2 * m) / (y1 - y0), kx = (r.width - 2 * m) / (x1 - x0);
+  // จอแคบ: เปิดมาให้รูใหญ่พอแตะได้ก่อน กดพอดีจอถ้าอยากเห็นทั้งแผ่น
+  view.k = whole ? Math.min(kx, ky) : Math.min(ky, 1.2);
+  view.tx = whole ? (r.width - (x0 + x1) * view.k) / 2 : m - x0 * view.k;
+  view.ty = (r.height - (y0 + y1) * view.k) / 2;
+  redraw();
+}
+function zoomAt(f, cx, cy) {
+  const r = svg.getBoundingClientRect();
+  if (cx === undefined) { cx = r.width / 2; cy = r.height / 2; }
+  const k = Math.min(5, Math.max(0.15, view.k * f));
+  view.tx = cx - ((cx - view.tx) * k) / view.k;
+  view.ty = cy - ((cy - view.ty) * k) / view.k;
+  view.k = k;
+  redraw();
+}
+// แหล่งจ่ายวางนอกแผ่น ถ้าอยู่นอกจอให้ย่อภาพจนเห็น
+function showBench(p) {
+  const r = svg.getBoundingClientRect(), x = p.pos[0] * view.k + view.tx, y = p.pos[1] * view.k + view.ty;
+  if (x < 0 || y < 0 || x + 150 * view.k > r.width || y + 110 * view.k > r.height) fit(r.width > r.height);
+}
+function centerOn(p) {
+  const r = svg.getBoundingClientRect(), pts = p.pins.map(pinXY);
+  const x = pts.reduce((s, q) => s + q[0], 0) / pts.length, y = pts.reduce((s, q) => s + q[1], 0) / pts.length;
+  const sx = x * view.k + view.tx, sy = y * view.k + view.ty;
+  if (sx < 40 || sy < 40 || sx > r.width - 40 || sy > r.height - 40) { view.tx = r.width / 2 - x * view.k; view.ty = r.height / 2 - y * view.k; }
+  redraw();
+}
+
+// ---------- คำสั่ง ----------
+function startPlace(type, props) {
+  Object.assign(view, { mode: 'place', placeType: type, placeProps: props || {}, firstPin: null, selected: null, hole: null, cursor: null });
+  svg.classList.add('placing');
+  view.onSelect();
+}
+function stopPlace() {
+  Object.assign(view, { mode: 'select', placeType: null, firstPin: null, cursor: null });
+  svg.classList.remove('placing');
+  view.onSelect();
+}
+function select(id) { view.selected = id; view.hole = null; view.onSelect(); }
+function flipPart(id) { store.change(() => { store.part(id).pins.reverse(); }); }
+function deletePart(id) {
+  store.change((c) => { c.parts = c.parts.filter((p) => p.id !== id); });
+  select(null);
+}
+function tapHole(hole) {
+  if (!view.firstPin) {
+    const o = store.occupant(hole);
+    if (o) return view.onHint(`${store.geo.holes.get(hole).name} มี ${o.name} เสียบอยู่แล้ว ใช้รูอื่นในแถวเดียวกันแทนได้`);
+    view.firstPin = hole;
+    return view.onSelect();
+  }
+  if (hole === view.firstPin) return;
+  const pins = [view.firstPin, hole], err = store.pinError(view.placeType, pins);
+  if (err) return view.onHint(err);
+  const type = view.placeType, part = store.addPart(type, pins, view.placeProps);
+  view.firstPin = null;
+  if (PARTS[type].repeat) view.onSelect();
+  else { stopPlace(); select(part.id); }
+  if (PARTS[type].bench) showBench(part);
+}
+
+// ---------- เมาส์และนิ้ว ----------
+const pointers = new Map();
+let pinch = null;
+const local = (e) => { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const world = ([x, y]) => [(x - view.tx) / view.k, (y - view.ty) / view.k];
+// นิ้วแม่นน้อยกว่าเมาส์ จึงยอมให้คลาดได้มากกว่าเมื่อซูมไกล
+const holeAt = (w) => store.geo.nearest(w[0], w[1], Math.min(1.45 * U, Math.max(0.72 * U, (view.touch ? 20 : 8) / view.k)));
+
+svg.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  view.touch = e.pointerType !== 'mouse';
+  try { svg.setPointerCapture(e.pointerId); } catch { /* ตัวชี้หลุดไปแล้ว */ }
+  const s = local(e), w = world(s);
+  pointers.set(e.pointerId, s);
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
+    view.drag = null; view.cursor = null;
+    return redraw();
+  }
+  if (pointers.size > 2 || pinch) return;
+  const pan = { kind: 'pan', s, tx: view.tx, ty: view.ty };
+  if (e.button === 1 || e.button === 2) { view.drag = pan; return; }
+  const near = holeAt(w), hole = near && near.id;
+  if (view.mode === 'place') {
+    view.drag = hole ? { kind: 'place', s, start: hole, had: view.firstPin } : pan;
+    view.cursor = hole;
+    return redraw();
+  }
+  const sel = store.part(view.selected);
+  if (sel) {
+    const reach = Math.max(10, (view.touch ? 22 : 11) / view.k);
+    const ds = sel.pins.map((h) => { const q = pinXY(h); return Math.hypot(q[0] - w[0], q[1] - w[1]); });
+    const i = ds.indexOf(Math.min(...ds));
+    if (ds[i] <= reach) { view.drag = { kind: 'lead', s, id: sel.id, i }; return; }
+  }
+  const el = e.target.closest('[data-id]');
+  view.drag = el ? { kind: 'part', s, w, id: el.dataset.id } : { ...pan, hole };
+});
+
+svg.addEventListener('pointermove', (e) => {
+  const s = local(e), w = world(s), d = view.drag;
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, s);
+  if (pinch) {
+    if (pointers.size < 2) return;
+    const [a, b] = [...pointers.values()];
+    const n = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
+    view.tx += n.x - pinch.x; view.ty += n.y - pinch.y;
+    zoomAt(n.d / Math.max(1, pinch.d), n.x, n.y);
+    pinch = n;
+    return;
+  }
+  const near = holeAt(w), hole = near ? near.id : null;
+  if (!d) {
+    if (e.pointerType === 'mouse' && hole !== view.hover) { view.hover = hole; redraw(); }
+    if (view.mode === 'place' && e.pointerType === 'mouse' && hole !== view.cursor) { view.cursor = hole; redraw(); }
+    return;
+  }
+  if (!d.moved && Math.hypot(s[0] - d.s[0], s[1] - d.s[1]) < (view.touch ? 9 : 4)) return;
+  d.moved = true;
+  if (d.kind === 'pan') {
+    view.tx = d.tx + s[0] - d.s[0]; view.ty = d.ty + s[1] - d.s[1];
+    svg.classList.add('panning');
+  } else if (d.kind === 'place') {
+    // ลากจากรูหนึ่งไปอีกรู = วางทั้งสองขาในครั้งเดียว
+    if (!view.firstPin && hole && hole !== d.start && !store.occupant(d.start)) view.firstPin = d.start;
+    view.cursor = hole;
+  } else if (d.kind === 'lead') {
+    const p = store.part(d.id), pins = p.pins.map((h, i) => (i === d.i ? hole : h));
+    d.pins = pins;
+    d.preview = { id: p.id, target: hole, error: store.pinError(p.type, pins, p.id), pts: pins.map((h, i) => (i === d.i && !hole ? w : pinXY(h))) };
+  } else if (d.kind === 'part') {
+    const p = store.part(d.id), dx = w[0] - d.w[0], dy = w[1] - d.w[1];
+    if (view.selected !== p.id) select(p.id);
+    if (p.pos) d.preview = { id: p.id, pos: [Math.round(p.pos[0] + dx), Math.round(p.pos[1] + dy)] };
+    else {
+      const c = Math.round(dx / U), r = Math.round(dy / U);
+      const pins = p.pins.map((h) => { const q = store.geo.holes.get(h), t = store.geo.at(q.col + c, q.row + r); return t && t.id; });
+      d.pins = pins;
+      d.preview = { id: p.id, target: pins[0], error: store.pinError(p.type, pins, p.id), pts: p.pins.map((h) => { const q = pinXY(h); return [q[0] + c * U, q[1] + r * U]; }) };
+    }
+  }
+  redraw();
+});
+
+function endPointer(e, cancelled) {
+  if (!pointers.delete(e.pointerId)) return;
+  svg.classList.remove('panning');
+  if (pinch) { if (!pointers.size) pinch = null; return; }
+  const d = view.drag;
+  view.drag = null;
+  if (!d) return;
+  if (cancelled) { if (d.kind === 'place') { view.firstPin = d.had; view.cursor = null; } return redraw(); }
+  if (d.kind === 'place') {
+    const hole = view.cursor;
+    if (view.touch) view.cursor = null;
+    if (hole) tapHole(hole);
+    else view.onHint('ปล่อยนอกรู ลองแตะที่รูอีกครั้ง');
+  } else if (d.kind === 'pan') {
+    if (!d.moved) { view.selected = null; view.hole = d.hole === view.hole ? null : d.hole || null; view.onSelect(); }
+  } else if (!d.moved) select(d.id);
+  else if (d.preview.error) view.onHint(d.preview.error);
+  else store.change(() => { const p = store.part(d.id); if (d.preview.pos) p.pos = d.preview.pos; else p.pins = d.pins; });
+  redraw();
+}
+svg.addEventListener('pointerup', (e) => endPointer(e, false));
+svg.addEventListener('pointercancel', (e) => endPointer(e, true));
+svg.addEventListener('pointerleave', () => { if (!view.drag) { view.hover = null; view.cursor = null; redraw(); } });
+svg.addEventListener('contextmenu', (e) => e.preventDefault());
+svg.addEventListener('wheel', (e) => { e.preventDefault(); const s = local(e); zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), s[0], s[1]); }, { passive: false });
+
+// ===== ui.js =====
+// แผงข้อมูลและปุ่มทั้งหมด
+const $ = (id) => document.getElementById(id);
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (k in n && k !== 'list') n[k] = v;
+    else n.setAttribute(k, v);
+  }
+  n.append(...kids.flat().filter((x) => x !== null && x !== undefined));
+  return n;
+}
+const pressed = (b) => ({ 'aria-pressed': String(!!b) });
+const phone = matchMedia('(max-width:720px)');
+
+const TABS = [
+  { id: 'parts', name: 'อุปกรณ์', phone: true, icon: '<path d="M2 12h4m12 0h4M6 8h12v8H6zM10 8v8m4-8v8"/>' },
+  { id: 'info', name: 'ข้อมูล', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8.5v.01"/>', draw: infoPanel },
+  { id: 'check', name: 'ตรวจ', icon: '<path d="M4 12l5 5L20 6"/>', draw: checkPanel },
+  { id: 'file', name: 'ไฟล์', icon: '<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>', draw: filePanel },
+  { id: 'help', name: 'วิธีใช้', icon: '<path d="M4 5c3-1 6-1 8 1v14c-2-2-5-2-8-1zM20 5c-3-1-6-1-8 1v14c2-2 5-2 8-1z"/>', draw: helpPanel },
+  { id: 'set', name: 'ตั้งค่า', icon: '<path d="M4 7h9m5 0h2M4 17h3m5 0h8"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/>', draw: settingsPanel },
+];
+const ui = { tab: 'help', sideOpen: true, partsOpen: true, phoneOpen: false, hint: null, notice: '' };
+
+function openTab(id, toggle) {
+  if (phone.matches) {
+    ui.phoneOpen = !(toggle && ui.phoneOpen && ui.tab === id);
+  } else ui.sideOpen = !(toggle && ui.sideOpen && ui.tab === id);
+  if (ui.tab !== id) $('body').scrollTop = 0;
+  ui.tab = id;
+  ui.notice = '';
+  drawUI();
+}
+
+// ---------- แผงซ้าย: อุปกรณ์ ----------
+const lastProps = {};
+function buildParts() {
+  $('parts').append(...CATEGORIES.map((c) => el('details', { open: true }, el('summary', {}, c.name),
+    el('div', { className: 'list' }, Object.entries(PARTS).filter(([, d]) => d.cat === c.id).map(([type, d]) => {
+      const b = el('button', { className: 'part', onclick: () => {
+        if (view.placeType === type) return stopPlace();
+        ui.phoneOpen = false;
+        startPlace(type, lastProps[type]);
+      } });
+      b.dataset.type = type;
+      b.innerHTML = thumb(type);
+      b.append(el('span', {}, d.name));
+      return b;
+    })))));
+}
+function thumb(type) {
+  const d = PARTS[type], p = cleanProps(type);
+  const art = type === 'wire' ? cable('M8 24Q42 -8 76 24', WIRE_COLORS.green[1], false)
+    : d.bench ? '<rect x="18" y="0" width="48" height="36" rx="4" fill="#3a4246"/><rect x="23" y="5" width="38" height="12" fill="#10201a"/><circle cx="33" cy="26" r="5" fill="#d3302f"/><circle cx="51" cy="26" r="5" fill="#111" stroke="#888"/>'
+      : `<g transform="translate(2 18)">${d.draw(80, p)}</g>`;
+  return `<svg viewBox="0 -4 84 44" aria-hidden="true">${art}</svg>`;
+}
+
+// ---------- แผงข้อมูล ----------
+function fieldEditor(type, props, set) {
+  return PARTS[type].fields.map((f) => {
+    const v = props[f.key];
+    if (f.kind === 'select') return el('label', { className: 'field' }, el('span', {}, f.label),
+      el('select', { onchange: (e) => set(f.key, e.target.value) }, f.options.map((o) => el('option', { value: o[0], selected: o[0] === v }, o[1]))));
+    if (f.kind === 'swatch') return el('div', { className: 'field' }, el('span', {}, f.label),
+      el('div', { className: 'row' }, f.options.map((o) => el('button', { ...pressed(o[0] === v), onclick: () => set(f.key, o[0]) },
+        o[2] ? el('i', { className: 'sw', style: 'background:' + o[2] }) : null, o[1]))));
+    const clamp = (n) => Math.min(f.max, Math.max(f.min, n));
+    if (f.kind === 'ohm') {
+      const mult = v >= 1e6 ? 1e6 : v >= 1e3 ? 1e3 : 1;
+      const num = el('input', { type: 'number', min: 0, step: 'any', value: Number((v / mult).toPrecision(6)), 'aria-label': f.label });
+      const unit = el('select', { 'aria-label': 'หน่วย' }, [['1', 'Ω'], ['1000', 'kΩ'], ['1000000', 'MΩ']].map(([a, b]) => el('option', { value: a, selected: Number(a) === mult }, b)));
+      const go = () => { const n = parseFloat(num.value) * Number(unit.value); if (n > 0) set(f.key, clamp(n)); else drawUI(); };
+      num.onchange = go; unit.onchange = go;
+      return el('div', {}, el('div', { className: 'field' }, el('span', {}, f.label), el('div', { className: 'pair' }, num, unit)),
+        el('div', { className: 'row' }, f.presets.map((n) => el('button', { ...pressed(n === v), onclick: () => set(f.key, n) }, fmtOhm(n)))),
+        bandNote(v));
+    }
+    return el('label', { className: 'field' }, el('span', {}, `${f.label} (${f.unit})`),
+      el('input', { type: 'number', min: f.min, max: f.max, step: f.step, value: v, onchange: (e) => { const n = parseFloat(e.target.value); if (isFinite(n)) set(f.key, clamp(n)); drawUI(); } }));
+  });
+}
+function bandNote(ohm) {
+  const near = nearestE24(ohm), exact = Math.abs(near - ohm) / ohm < 1e-6;
+  return el('div', {},
+    el('p', {}, 'แถบสี: ', resistorBands(ohm).map((b) => el('span', { style: 'margin-right:8px;white-space:nowrap' }, el('i', { className: 'sw', style: 'background:' + b[1] }), b[0]))),
+    exact ? null : el('p', { className: 'note' }, `${fmtOhm(ohm)} ไม่มีขายเป็นตัวมาตรฐาน (E24) ตัวใกล้สุดคือ ${fmtOhm(near)} แถบสีที่แสดงเป็นของตัวนั้น`));
+}
+const table = (rows) => el('table', {}, el('tbody', {}, rows.map((r) => el('tr', {}, el('td', {}, r[0]), el('td', {}, r[1])))));
+const holeName = (h) => store.geo.holes.get(h).name;
+
+function infoPanel() {
+  if (view.mode === 'place') {
+    const t = view.placeType, d = PARTS[t];
+    return [el('h2', {}, 'กำลังวาง: ' + d.name),
+      fieldEditor(t, cleanProps(t, view.placeProps), (k, v) => { view.placeProps = lastProps[t] = { ...view.placeProps, [k]: v }; drawUI(); redraw(); }),
+      el('p', {}, d.about), el('p', { className: 'note' }, d.how)];
+  }
+  const p = store.part(view.selected);
+  if (p) {
+    const d = PARTS[p.type];
+    return [el('h2', {}, `${p.name} ${d.name}`),
+      fieldEditor(p.type, p.props, (k, v) => { lastProps[p.type] = { ...p.props, [k]: v }; store.change(() => { store.part(p.id).props[k] = v; }); }),
+      table(p.pins.map((h, i) => [/^\d/.test(d.pins[i]) ? 'ขา ' + d.pins[i] : d.pins[i], holeName(h)])),
+      el('div', { className: 'row' },
+        d.conductor ? null : el('button', { onclick: () => flipPart(p.id) }, 'สลับขา'),
+        el('button', { className: 'danger', onclick: () => deletePart(p.id) }, 'ลบ')),
+      el('h3', {}, 'ใช้ทำอะไร'), el('p', {}, d.about),
+      el('h3', {}, 'วิธีต่อ'), el('p', {}, d.how)];
+  }
+  if (view.hole) {
+    const g = store.geo, nets = makeNets(g, store.parts), h = g.holes.get(view.hole), others = nets.strips(nets.of(h.id)).filter((s) => s !== h.strip);
+    const on = store.parts.flatMap((q) => q.pins.map((x, i) => [q, x, i])).filter(([, x]) => nets.of(x) === nets.of(h.id));
+    return [el('h2', {}, 'รู ' + h.name),
+      table([['อยู่ใน', stripName(h.strip)], ['ต่อผ่านสายไปถึง', others.length ? others.map(stripName).join(', ') : 'ยังไม่มี'],
+        ['เสียบอยู่', on.length ? on.map(([q, x, i]) => `${q.name} ${/^\d|ปลาย/.test(PARTS[q.type].pins[i]) ? '' : PARTS[q.type].pins[i] + ' '}ที่ ${holeName(x)}`).join(', ') : 'ยังไม่มี']]),
+      el('p', { className: 'note' }, 'แถบเหลืองบนแผ่นคือทุกรูที่ไฟถึงกันกับรูนี้')];
+  }
+  return [el('h2', {}, 'ยังไม่ได้เลือกอะไร'), el('p', {}, 'แตะอุปกรณ์เพื่อดูและแก้ค่า หรือแตะรูว่างเพื่อดูว่ารูนั้นต่อถึงไหนบ้าง')];
+}
+
+// ---------- แผงตรวจ ----------
+function checkPanel(issues) {
+  return [el('h2', {}, 'ตรวจการต่อ'),
+    el('p', { className: 'note' }, 'รุ่นนี้ตรวจจากตำแหน่งที่เสียบเท่านั้น ยังไม่คำนวณแรงดันและกระแส'),
+    !store.parts.length ? el('p', {}, 'ยังไม่มีอุปกรณ์บนแผ่น') : !issues.length ? el('p', {}, 'ไม่พบจุดที่น่าสงสัยจากกฎที่ตรวจได้ตอนนี้') : null,
+    issues.map((i) => el('button', { className: 'issue ' + i.level, onclick: () => { if (i.id) { stopPlace(); view.selected = i.id; view.hole = null; centerOn(store.part(i.id)); drawUI(); } } }, el('b', {}, i.text), i.why))];
+}
+
+// ---------- แผงไฟล์ ----------
+function loadText(text) {
+  let raw = null;
+  try { raw = JSON.parse(text); } catch { /* แจ้งด้านล่าง */ }
+  stopPlace();
+  const r = store.load(raw);
+  ui.notice = !r ? 'เปิดไม่ได้ ข้อมูลนี้ไม่ใช่ไฟล์วงจรของซิมนี้' : r.dropped ? `เปิดแล้ว แต่ข้าม ${r.dropped} ชิ้นที่ข้อมูลไม่ถูกต้อง` : 'เปิดวงจรแล้ว กดย้อนกลับได้ถ้าอยากได้ของเดิม';
+  if (r) { select(null); fit(!phone.matches); }
+  drawUI();
+}
+function filePanel() {
+  const file = el('input', { type: 'file', id: 'file', accept: '.json,application/json', onchange: async (e) => { const f = e.target.files[0]; if (f) loadText(await f.text()); } });
+  const box = el('textarea', { 'aria-label': 'ข้อความวงจร', placeholder: 'วางข้อความวงจรที่นี่' });
+  return [el('h2', {}, 'ไฟล์วงจร'),
+    ui.notice ? el('p', { role: 'status' }, el('b', {}, ui.notice)) : null,
+    el('p', { className: 'note' }, store.saveOk ? 'งานล่าสุดเก็บในเบราว์เซอร์เครื่องนี้ให้อัตโนมัติ บันทึกเป็นไฟล์ไว้ด้วยถ้าไม่อยากให้หาย' : 'เบราว์เซอร์นี้ไม่ยอมให้เก็บงานอัตโนมัติ ต้องบันทึกเป็นไฟล์เอง'),
+    el('div', { className: 'row' },
+      el('button', { className: 'main', onclick: saveFile }, 'บันทึกเป็นไฟล์'), el('button', { onclick: () => file.click() }, 'เปิดไฟล์'),
+      el('button', { onclick: () => { stopPlace(); store.change((c) => { c.parts = []; }); select(null); ui.notice = 'ล้างแผ่นแล้ว กดย้อนกลับได้'; drawUI(); } }, 'ล้างแผ่น')), file,
+    el('h3', {}, 'ตัวอย่าง'),
+    EXAMPLES.map((x) => el('button', { className: 'issue', onclick: () => loadText(JSON.stringify(x.data)) }, el('b', {}, x.name), x.note)),
+    el('h3', {}, 'ส่งวงจรเป็นข้อความ'), el('p', { className: 'note' }, 'คัดลอกแล้ววางในแชทให้ Claude ดู หรือวางข้อความที่ได้มาเพื่อเปิด'),
+    box, el('div', { className: 'row', style: 'margin-top:8px' },
+      el('button', { onclick: async () => {
+        const t = store.toFile();
+        try { await navigator.clipboard.writeText(t); ui.notice = 'คัดลอกแล้ว'; drawUI(); } catch { box.value = t; box.select(); }
+      } }, 'คัดลอกวงจรนี้'),
+      el('button', { onclick: () => loadText(box.value) }, 'เปิดจากข้อความ'))];
+}
+function saveFile() {
+  const a = el('a', { href: URL.createObjectURL(new Blob([store.toFile()], { type: 'application/json' })), download: 'breadboard.json' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  ui.notice = 'สั่งบันทึก breadboard.json แล้ว ดูในโฟลเดอร์ดาวน์โหลด ถ้าไม่มีไฟล์ ให้ใช้คัดลอกวงจรแทน';
+  drawUI();
+}
+
+// ---------- แผงวิธีใช้ ----------
+function helpPanel() {
+  const li = (...x) => x.map((t) => el('li', {}, t));
+  return [el('h2', {}, 'เริ่มต่อวงจร'),
+    el('ol', {}, li('เลือกอุปกรณ์จากแผงอุปกรณ์', 'แตะรูแรก แล้วแตะรูที่สอง หรือลากจากรูหนึ่งไปอีกรู', 'แตะอุปกรณ์บนแผ่นเพื่อแก้ค่า สลับขา หรือลบ', 'เปิดแผงตรวจ ดูว่ามีจุดไหนต่อผิดหรือยังลอยอยู่')),
+    el('div', { className: 'row' }, el('button', { className: 'main', onclick: () => loadText(JSON.stringify(EXAMPLES[0].data)) }, 'เปิดวงจรตัวอย่าง')),
+    el('h3', {}, 'ข้างในเบรดบอร์ดต่อกันอย่างไร'),
+    el('ul', {}, li('รู a–e ในเลขแถวเดียวกันต่อถึงกัน และ f–j ต่อถึงกันอีกชุด', 'ร่องกลางแยกสองฝั่งออกจากกัน', 'ราง + และ − ต่อถึงกันตามแนวยาว บางแผ่นขาดตรงกลาง ปรับได้ในตั้งค่า')),
+    el('div', { className: 'row' }, el('button', { ...pressed(store.prefs.xray), onclick: () => setPref('xray', !store.prefs.xray) }, 'ส่องแถบโลหะข้างใน')),
+    el('h3', {}, 'ย้ายและแก้'),
+    el('ul', {}, li('ลากตัวอุปกรณ์เพื่อย้ายทั้งชิ้น', 'เลือกก่อน แล้วลากวงกลมที่ปลายขาเพื่อย้ายขาเดียว', 'ลากพื้นว่างเพื่อเลื่อนภาพ ใช้ล้อเมาส์หรือสองนิ้วเพื่อซูม')),
+    el('h3', {}, 'ปุ่มลัดบนคอม'),
+    table([['Esc', 'เลิกวางหรือเลิกเลือก'], ['Delete', 'ลบที่เลือก'], ['R', 'สลับขา'], ['F', 'พอดีจอ'], ['Ctrl+Z', 'ย้อนกลับ'], ['Ctrl+Y', 'ทำซ้ำ']])];
+}
+
+// ---------- แผงตั้งค่า ----------
+function setPref(k, v) { store.prefs[k] = v; store.save(); drawUI(); redraw(); }
+function setBoard(cfg) { const err = store.setBoard(cfg); ui.notice = err || ''; drawUI(); if (!err) fit(!phone.matches); }
+function settingsPanel() {
+  const b = store.circuit.board;
+  const check = (text, note, on, set, disabled) => el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: on, disabled: !!disabled, onchange: (e) => set(e.target.checked) }), el('span', {}, text, el('small', {}, note)));
+  return [el('h2', {}, 'ตั้งค่า'),
+    ui.notice ? el('p', { role: 'status' }, el('b', {}, ui.notice)) : null,
+    el('h3', {}, 'แผ่นเบรดบอร์ด'),
+    el('div', { className: 'row' }, Object.entries(BOARD_SIZES).map(([k, s]) => el('button', { ...pressed(b.size === k), onclick: () => setBoard({ size: k }) }, s.label))),
+    check('รางไฟขาดตรงกลาง', b.size === 'half' ? 'แผ่นครึ่งรางต่อกันตลอด จึงไม่ต้องตั้ง' : 'เปิดถ้าเส้นสีบนแผ่นจริงขาดช่วงตรงกลาง แล้วต้องใช้สายเชื่อมสองครึ่งเอง', b.split && b.size === 'full', (v) => setBoard({ split: v }), b.size === 'half'),
+    el('h3', {}, 'การแสดงผล'),
+    check('ชื่อและค่าอุปกรณ์', 'เช่น R1 470 Ω', store.prefs.labels, (v) => setPref('labels', v)),
+    check('ส่องแถบโลหะข้างใน', 'เห็นว่ารูไหนต่อถึงกันทั้งแผ่น', store.prefs.xray, (v) => setPref('xray', v)),
+    check('ไฮไลต์จุดต่อเมื่อชี้เมาส์', 'บนมือถือให้แตะรูแทน', store.prefs.hover, (v) => setPref('hover', v)),
+    el('label', { className: 'field', style: 'margin-top:8px' }, el('span', {}, 'ความโค้งของสาย'),
+      el('input', { type: 'range', min: 0, max: 100, step: 10, value: store.prefs.curve, oninput: (e) => { store.prefs.curve = Number(e.target.value); redraw(); }, onchange: (e) => setPref('curve', Number(e.target.value)) })),
+    el('button', { onclick: () => { Object.assign(store.prefs, DEFAULT_PREFS); store.save(); setBoard(DEFAULT_BOARD); redraw(); } }, 'คืนค่าเริ่มต้น')];
+}
+
+// ---------- แถบคำแนะนำ ----------
+function hintText() {
+  if (ui.hint) return ui.hint;
+  if (view.mode === 'place') {
+    const d = PARTS[view.placeType];
+    const leg = (i) => (/^\d|ปลาย/.test(d.pins[i]) ? (i ? 'อีกปลาย' : 'ปลายแรก') : 'ขา ' + d.pins[i]);
+    return view.firstPin ? `แตะรูสำหรับ${leg(1)}ของ${d.name}` : `แตะรูสำหรับ${leg(0)}ของ${d.name} หรือลากไปอีกรู`;
+  }
+  const p = store.part(view.selected);
+  if (p) return `เลือก ${p.name} อยู่ ลากเพื่อย้าย หรือลากวงกลมที่ปลายขา`;
+  if (view.hole) return `${holeName(view.hole)} ต่อถึงทุกรูที่มีแถบเหลือง`;
+  return store.parts.length ? 'แตะอุปกรณ์เพื่อแก้ หรือแตะรูเพื่อดูว่าต่อถึงไหน' : 'เลือกอุปกรณ์แล้วแตะสองรูบนแผ่นเพื่อวาง';
+}
+let hintTimer = 0;
+function warn(text) {
+  ui.hint = text;
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => { ui.hint = null; drawHint(); }, 6000);
+  drawHint();
+  redraw();
+}
+function drawHint() {
+  $('hint').classList.toggle('bad', !!ui.hint);
+  $('hint-text').textContent = hintText();
+  const p = store.part(view.selected), acts = [];
+  if (view.mode === 'place') {
+    if (view.firstPin) acts.push(el('button', { onclick: () => { view.firstPin = null; drawUI(); redraw(); } }, 'เริ่มใหม่'));
+    acts.push(el('button', { className: 'main', onclick: stopPlace }, 'เสร็จ'));
+  } else if (p) {
+    if (!PARTS[p.type].conductor) acts.push(el('button', { onclick: () => flipPart(p.id) }, 'สลับขา'));
+    acts.push(el('button', { className: 'danger', onclick: () => deletePart(p.id) }, 'ลบ'));
+  }
+  $('hint-actions').replaceChildren(...acts);
+}
+
+// ---------- รวม ----------
+function drawUI() {
+  const issues = checkCircuit(store.geo, store.parts), count = issues.filter((i) => i.level !== 'info').length;
+  // บนคอมแผงอุปกรณ์อยู่ซ้ายตลอด แท็บอุปกรณ์มีเฉพาะมือถือ
+  if (!phone.matches && ui.tab === 'parts') ui.tab = 'help';
+  const cl = document.body.classList;
+  cl.toggle('no-parts', !ui.partsOpen);
+  cl.toggle('no-side', !ui.sideOpen);
+  cl.toggle('m-parts', ui.phoneOpen && ui.tab === 'parts');
+  cl.toggle('m-side', ui.phoneOpen && ui.tab !== 'parts');
+  const open = phone.matches ? ui.phoneOpen : ui.sideOpen;
+  $('tabs').replaceChildren(...TABS.map((t) => {
+    const b = el('button', { className: t.phone ? 'phone' : '', ...pressed(open && ui.tab === t.id), onclick: () => openTab(t.id, true) });
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg><span>${t.name}</span>`;
+    if (t.id === 'check' && count) b.append(el('span', { className: 'badge' }, String(count)));
+    return b;
+  }));
+  const tab = TABS.find((t) => t.id === ui.tab), keep = $('body').scrollTop;
+  if (tab.draw) $('body').replaceChildren(...tab.draw(issues).flat(3).filter(Boolean));
+  $('body').scrollTop = keep;
+  document.querySelectorAll('.part').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === view.placeType)));
+  $('btn-parts').setAttribute('aria-pressed', String(ui.partsOpen));
+  $('btn-undo').disabled = !store.undoStack.length;
+  $('btn-redo').disabled = !store.redoStack.length;
+  drawHint();
+}
+
+view.onHint = warn;
+view.onSelect = () => {
+  ui.hint = null;
+  // เลือกของบนแผ่น = อยากดูข้อมูลของมัน แต่ไม่เปิดแผงที่ผู้ใช้ปิดไว้
+  if (view.selected || view.hole || view.mode === 'place') ui.tab = 'info';
+  drawUI();
+  redraw();
+};
+store.listeners.push(() => { ui.hint = null; drawUI(); redraw(); });
+$('btn-parts').onclick = () => { ui.partsOpen = !ui.partsOpen; drawUI(); };
+$('btn-undo').onclick = () => { view.firstPin = null; store.undo(); };
+$('btn-redo').onclick = () => { view.firstPin = null; store.redo(); };
+$('z-in').onclick = () => zoomAt(1.3);
+$('z-out').onclick = () => zoomAt(1 / 1.3);
+$('z-fit').onclick = () => fit();
+addEventListener('keydown', (e) => {
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'checkbox') return;
+  // ใช้ e.code เพื่อให้ปุ่มลัดทำงานแม้แป้นพิมพ์อยู่ภาษาไทย
+  if (e.ctrlKey || e.metaKey) {
+    if (e.code === 'KeyZ') { e.preventDefault(); view.firstPin = null; e.shiftKey ? store.redo() : store.undo(); }
+    if (e.code === 'KeyY') { e.preventDefault(); view.firstPin = null; store.redo(); }
+    return;
+  }
+  const p = store.part(view.selected);
+  if (e.code === 'Escape') { if (view.firstPin) { view.firstPin = null; drawUI(); redraw(); } else if (view.mode === 'place') stopPlace(); else select(null); }
+  else if (e.code === 'KeyF') fit();
+  else if (p && (e.code === 'Delete' || e.code === 'Backspace')) deletePart(p.id);
+  else if (p && e.code === 'KeyR' && !PARTS[p.type].conductor) flipPart(p.id);
+});
+
+store.restore();
+buildParts();
+drawUI();
+fit(!phone.matches);
+// แผงเปิดปิดทำให้พื้นที่เปลี่ยน: รักษาจุดกึ่งกลางเดิมไว้
+let lastSize = svg.getBoundingClientRect();
+new ResizeObserver(() => {
+  const r = svg.getBoundingClientRect();
+  if (!lastSize.width) fit(!phone.matches);
+  else { view.tx += (r.width - lastSize.width) / 2; view.ty += (r.height - lastSize.height) / 2; }
+  lastSize = r;
+  redraw();
+}).observe(svg);
+phone.addEventListener('change', () => { drawUI(); fit(!phone.matches); });
+
+}
+</script>
+</body>
+</html>
