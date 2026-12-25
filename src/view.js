@@ -2,9 +2,12 @@
 const view = {
   tx: 0, ty: 0, k: 1,
   mode: 'select', placeType: null, placeProps: {}, firstPin: null,
+  guide: null, // { shown: Set ของ id ที่ต่อแล้ว, now: id ขั้นนี้, live: เปิดไฟแล้วหรือยัง }
   selected: null, hole: null, hover: null, cursor: null, drag: null,
   onSelect() {}, onHint() {}, onHover() {},
 };
+// ระหว่างสอนต่อยังไม่เปิดไฟ จึงไม่แสดงผลคำนวณจนถึงขั้นท้าย
+const shownResult = (id) => (view.guide && !view.guide.live ? undefined : store.result(id));
 const svg = document.getElementById('svg');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const LEFT = -0.6 * U;
@@ -70,7 +73,7 @@ const cable = (d, color, sel, w = 7) => (sel ? `<path d="${d}" fill="none" strok
 const tip = ([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#aab1b6" stroke="#23282b"/>`;
 
 function drawPart(p, pts, ghost) {
-  const def = PARTS[p.type], sel = !ghost && p.id === view.selected, r = ghost ? undefined : store.result(p.id);
+  const def = PARTS[p.type], sel = !ghost && p.id === (view.guide ? view.guide.now : view.selected), r = ghost ? undefined : shownResult(p.id);
   if (p.type === 'wire') return cable(wirePath(pts[0], pts[1]), wireColor(p), sel) + pts.map(tip).join('');
   if (def.bench) return pts.map((q, i) => cable(benchPath(p, i, q), i ? '#2b2d30' : '#d3302f', sel) + tip(q)).join('') + drawBench(p, sel, r);
   const [a, b] = pts, len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
@@ -84,7 +87,7 @@ function flow(d, i) {
   return `<path d="${d}" class="flow" style="animation-duration:${t.toFixed(2)}s;animation-direction:${i > 0 ? 'normal' : 'reverse'}"/>`;
 }
 function drawFlow(p, pts) {
-  const r = store.result(p.id);
+  const r = shownResult(p.id);
   if (!r) return '';
   if (PARTS[p.type].bench) {
     // แหล่งจ่าย: กระแสออกจากขั้ว + กลับเข้าขั้ว − ส่วนมิเตอร์กลับกัน
@@ -106,7 +109,7 @@ function drawBench(p, sel, r) {
     <circle cx="44" cy="82" r="10" fill="#d3302f" stroke="#000"/><circle cx="92" cy="82" r="10" fill="#17191a" stroke="#777"/>
     ${meter ? '' : '<text x="64" y="88" font-size="18" fill="#fff" text-anchor="middle">+</text><text x="112" y="88" font-size="18" fill="#fff" text-anchor="middle">−</text>'}</g>`;
 }
-function drawLabel(p, pts) {
+function drawLabel(p, pts, taken) {
   const def = PARTS[p.type];
   if (!store.prefs.labels || def.bench || p.type === 'wire') return '';
   const [a, b] = pts, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, flat = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
@@ -114,7 +117,12 @@ function drawLabel(p, pts) {
   const txt = p.name + (def.summary ? ' ' + def.summary(p.props) : '');
   // ซูมออกแล้วตัวหนังสือต้องยังอ่านได้ จึงขยายสวนกับการซูม (มีเพดานไม่ให้บังแผ่น)
   const fs = Math.min(20, Math.max(13, 12 / view.k)), w = txt.length * fs * 0.56 + 8;
-  const x = flat ? mx : mx + off - 8 + w / 2, y = flat ? my - off + 9 - (fs - 13) / 2 : my + 4;
+  const x = flat ? mx : mx + off - 8 + w / 2;
+  let y = flat ? my - off + 9 - (fs - 13) / 2 : my + 4;
+  // ชนป้ายอื่นให้ย้ายลงใต้อุปกรณ์
+  const hit = (yy) => taken.some((t) => Math.abs(t.x - x) < (t.w + w) / 2 && Math.abs(t.y - yy) < fs * 1.3);
+  if (flat && hit(y)) y = my + off + fs * 0.45;
+  taken.push({ x, y, w });
   return `<rect x="${x - w / 2}" y="${y - fs * 0.95}" width="${w}" height="${fs * 1.3}" rx="4" fill="#fbfbf8" fill-opacity=".93"/><text x="${x}" y="${y}" font-size="${fs}" text-anchor="middle" class="lb">${esc(txt)}</text>`;
 }
 
@@ -141,6 +149,7 @@ function render() {
   const d = view.drag && view.drag.preview;
   const order = (p) => (PARTS[p.type].bench ? 2 : p.type === 'wire' ? 1 : 0);
   let html = '', labels = '', flows = '';
+  const taken = [], later = (p) => view.guide && !view.guide.shown.has(p.id);
   for (const p of [...store.parts].sort((a, b) => order(a) - order(b))) {
     const moving = d && d.id === p.id;
     const q = moving && d.pos ? { ...p, pos: d.pos } : p;
@@ -148,14 +157,16 @@ function render() {
     const hit = PARTS[p.type].bench
       ? pts.map((t, i) => `<path d="${benchPath(q, i, t)}" class="hit"/>`).join('')
       : `<path d="${p.type === 'wire' ? wirePath(pts[0], pts[1]) : `M${pts[0]}L${pts[1]}`}" class="hit${p.type === 'wire' ? '' : ' fat'}"/>`;
-    html += `<g data-id="${p.id}" opacity="${moving && d.error ? 0.45 : 1}">${drawPart(q, pts)}${hit}</g>`;
-    labels += drawLabel(q, pts);
+    html += `<g data-id="${p.id}" opacity="${moving && d.error ? 0.45 : later(p) ? 0.1 : 1}">${drawPart(q, pts)}${hit}</g>`;
+    if (!later(p)) labels += drawLabel(q, pts, taken);
     if (store.prefs.flow && !moving) flows += drawFlow(q, pts);
   }
   L.parts.innerHTML = html + `<g pointer-events="none">${flows}${labels}</g>`;
 
   let topHtml = '';
-  const sel = store.part(view.selected);
+  const now = view.guide && store.part(view.guide.now);
+  if (now) topHtml += now.pins.map((h, i) => callout(h, false, i > 0 && Math.abs(pinXY(h)[0] - pinXY(now.pins[0])[0]) * view.k < 110)).join('');
+  const sel = !view.guide && store.part(view.selected);
   if (sel && view.mode === 'select') {
     const pts = d && d.pts ? d.pts : sel.pins.map(pinXY);
     topHtml += pts.map((q, i) => `<circle data-lead="${i}" cx="${q[0]}" cy="${q[1]}" r="9" fill="#fff" fill-opacity=".55" stroke="#1f5fbf" stroke-width="3" style="cursor:grab"/>`).join('');
@@ -176,9 +187,9 @@ function render() {
   L.top.innerHTML = topHtml;
 }
 // ป้ายชื่อรูที่กำลังชี้ ลอยเหนือปลายนิ้วเพื่อไม่ให้นิ้วบัง
-function callout(hole, bad) {
+function callout(hole, bad, below) {
   const h = store.geo.holes.get(hole), k = 1 / view.k, col = bad ? '#b3261e' : '#1f5fbf';
-  const w = (h.name.length * 8.5 + 20) * k, up = (view.touch ? 62 : 34) * k;
+  const w = (h.name.length * 8.5 + 20) * k, up = (below ? -38 : view.touch && !view.guide ? 62 : 34) * k;
   return `<g pointer-events="none"><circle cx="${h.x}" cy="${h.y}" r="${Math.max(8, 9 * k)}" fill="none" stroke="${col}" stroke-width="${2.5 * k}"/>
     <rect x="${h.x - w / 2}" y="${h.y - up - 13 * k}" width="${w}" height="${26 * k}" rx="${6 * k}" fill="${col}"/>
     <text x="${h.x}" y="${h.y - up + 5 * k}" font-size="${15 * k}" text-anchor="middle" fill="#fff" font-weight="600">${esc(h.name)}</text></g>`;

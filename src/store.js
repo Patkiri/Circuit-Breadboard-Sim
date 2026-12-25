@@ -11,7 +11,7 @@ const EXAMPLES = [{
     parts: [
       { type: 'supply', pins: ['T+1', 'T-2'], props: { volt: 5, limit: 100 } },
       { type: 'wire', pins: ['T+6', 'j10'], props: { color: 'auto' } },
-      { type: 'resistor', pins: ['h10', 'h15'], props: { ohm: 330 } },
+      { type: 'resistor', pins: ['h10', 'h15'], props: { ohm: 330 }, note: 'เลือก 330 Ω เพราะ LED แดงกินแรงดันราว 1.9 V เหลือ 3.1 V ให้ตัวต้านทาน กระแสจึงได้ราว 9 mA สว่างพอและปลอดภัย' },
       { type: 'led', pins: ['g15', 'g17'], props: { color: 'red' } },
       { type: 'wire', pins: ['j17', 'T-13'], props: { color: 'auto' } },
     ],
@@ -27,7 +27,7 @@ const EXAMPLES = [{
       { type: 'resistor', pins: ['h10', 'h15'], props: { ohm: 1000 } },
       { type: 'resistor', pins: ['g15', 'g20'], props: { ohm: 1000 } },
       { type: 'wire', pins: ['j20', 'T-16'], props: { color: 'auto' } },
-      { type: 'meter', pins: ['j15', 'T-11'], props: { mode: 'V' } },
+      { type: 'meter', pins: ['j15', 'T-11'], props: { mode: 'V' }, note: 'วัดที่จุดกลางเทียบกับ − จึงเห็นแรงดันที่ตกคร่อม R2 ถ้า R ทั้งสองเท่ากันจะได้ครึ่งหนึ่งของแหล่งจ่าย' },
     ],
   },
 }];
@@ -48,6 +48,7 @@ function cleanCircuit(raw) {
     const part = { id: 'p' + out.parts.length, type: p.type, name: '', pins: [...p.pins], props: cleanProps(p.type, p.props) };
     const name = typeof p.name === 'string' ? p.name.trim().slice(0, 12) : '';
     part.name = name && !out.parts.some((q) => q.name === name) ? name : nextName(out.parts, p.type);
+    if (typeof p.note === 'string' && p.note.trim()) part.note = p.note.trim().slice(0, 400);
     if (def.bench) {
       const okPos = Array.isArray(p.pos) && p.pos.length === 2 && p.pos.every((n) => Number.isFinite(n) && Math.abs(n) < 5000);
       part.pos = okPos ? [...p.pos] : benchPos(out.parts);

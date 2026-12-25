@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const src = ['board', 'parts', 'sim', 'store'].map((f) => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n');
-const { makeBoard, makeNets, checkCircuit, cleanCircuit, resistorBands, nearestE24, EXAMPLES, simulate, checkRatings } =
-  new Function(src + ';return {makeBoard,makeNets,checkCircuit,cleanCircuit,resistorBands,nearestE24,EXAMPLES,simulate,checkRatings}')();
+const src = ['board', 'parts', 'sim', 'guide', 'store'].map((f) => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n');
+const { makeBoard, makeNets, checkCircuit, cleanCircuit, resistorBands, nearestE24, EXAMPLES, simulate, checkRatings, makeGuide } =
+  new Function(src + ';return {makeBoard,makeNets,checkCircuit,cleanCircuit,resistorBands,nearestE24,EXAMPLES,simulate,checkRatings,makeGuide}')();
 const load = (parts, board = {}) => { const r = cleanCircuit({ board, parts }); return { ...r, geo: makeBoard(r.circuit.board), parts: r.circuit.parts }; };
 
 test('จำนวนรูตรงกับแผ่นจริง', () => {
@@ -134,4 +134,13 @@ test('วงจรสุ่ม 400 แบบ: คำนวณสำเร็จ�
   }
   assert.equal(fail, 0, `คำนวณไม่สำเร็จ ${fail} วงจร`);
   assert.ok(worst < 2e-6, `กระแสไม่สมดุล ${worst} A`);
+});
+
+test('โหมดสอนต่อ: ครบทุกชิ้น ชิ้นละครั้ง ไล่จากขั้ว + และแหล่งจ่ายอยู่ท้าย', () => {
+  const c = run(EXAMPLES[0].data.parts), g = makeGuide(c.geo, c.parts, c.sim);
+  const names = g.filter((s) => s.id).map((s) => c.parts.find((p) => p.id === s.id).name);
+  assert.deepEqual(names, ['W1', 'R1', 'LED1', 'W2', 'PS1']);
+  assert.ok(g.at(-1).last && g.at(-1).rows.length === 3);
+  const loose = load([W('a1', 'a5'), R(100, 'b20', 'b25')]);
+  assert.equal(makeGuide(loose.geo, loose.parts, null).filter((s) => s.id).length, 2);
 });

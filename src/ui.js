@@ -16,12 +16,13 @@ const phone = matchMedia('(max-width:720px)');
 const TABS = [
   { id: 'parts', name: 'อุปกรณ์', phone: true, icon: '<path d="M2 12h4m12 0h4M6 8h12v8H6zM10 8v8m4-8v8"/>' },
   { id: 'info', name: 'ข้อมูล', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8.5v.01"/>', draw: infoPanel },
+  { id: 'guide', name: 'สอนต่อ', icon: '<path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/>', draw: guidePanel },
   { id: 'check', name: 'ตรวจ', icon: '<path d="M4 12l5 5L20 6"/>', draw: checkPanel },
   { id: 'file', name: 'ไฟล์', icon: '<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>', draw: filePanel },
   { id: 'help', name: 'วิธีใช้', icon: '<path d="M4 5c3-1 6-1 8 1v14c-2-2-5-2-8-1zM20 5c-3-1-6-1-8 1v14c2-2 5-2 8-1z"/>', draw: helpPanel },
   { id: 'set', name: 'ตั้งค่า', icon: '<path d="M4 7h9m5 0h2M4 17h3m5 0h8"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/>', draw: settingsPanel },
 ];
-const ui = { tab: 'help', sideOpen: true, partsOpen: true, phoneOpen: false, hint: null, notice: '' };
+const ui = { tab: 'help', sideOpen: true, partsOpen: true, phoneOpen: false, hint: null, notice: '', step: 0 };
 
 function openTab(id, toggle) {
   if (phone.matches) {
@@ -113,12 +114,14 @@ function infoPanel() {
   const p = store.part(view.selected);
   if (p) {
     const d = PARTS[p.type];
-    return [el('h2', {}, `${p.name} ${d.name}`), resultBox(p),
+    return [el('h2', {}, d.name === d.prefix ? p.name : `${p.name} ${d.name}`), resultBox(p),
       fieldEditor(p.type, p.props, (k, v) => { lastProps[p.type] = { ...p.props, [k]: v }; store.change(() => { store.part(p.id).props[k] = v; }); }),
       table(p.pins.map((h, i) => [/^\d/.test(d.pins[i]) ? 'ขา ' + d.pins[i] : d.pins[i], holeName(h)])),
       el('div', { className: 'row' },
         d.conductor ? null : el('button', { onclick: () => flipPart(p.id) }, 'สลับขา'),
         el('button', { className: 'danger', onclick: () => deletePart(p.id) }, 'ลบ')),
+      el('label', { className: 'field', style: 'margin-top:14px' }, el('span', {}, 'โน้ตหรือเหตุผล (แสดงในโหมดสอนต่อ)'),
+        el('textarea', { value: p.note || '', maxLength: 400, onchange: (e) => { const t = e.target.value.trim(); store.change(() => { const q = store.part(p.id); if (t) q.note = t; else delete q.note; }); } })),
       el('h3', {}, 'ใช้ทำอะไร'), el('p', {}, d.about),
       el('h3', {}, 'วิธีต่อ'), el('p', {}, d.how)];
   }
@@ -131,6 +134,29 @@ function infoPanel() {
       el('p', { className: 'note' }, 'แถบเหลืองบนแผ่นคือทุกรูที่ไฟถึงกันกับรูนี้')];
   }
   return [el('h2', {}, 'ยังไม่ได้เลือกอะไร'), el('p', {}, 'แตะอุปกรณ์เพื่อดูและแก้ค่า หรือแตะรูว่างเพื่อดูว่ารูนั้นต่อถึงไหนบ้าง')];
+}
+
+// ---------- แผงสอนต่อ ----------
+function goStep(n) { ui.step = n; $('body').scrollTop = 0; drawUI(); redraw(); }
+function guidePanel(issues) {
+  const steps = makeGuide(store.geo, store.parts, store.sim);
+  if (!steps.length) return [el('h2', {}, 'สอนต่อทีละขั้น'), el('p', {}, 'ยังไม่มีวงจร สร้างบนแผ่นหรือเปิดวงจรก่อน แล้วซิมจะแปลงเป็นขั้นตอนต่อของจริงให้'),
+    el('button', { className: 'main', onclick: () => { loadText(JSON.stringify(EXAMPLES[0].data)); ui.step = 0; } }, 'เปิดวงจรตัวอย่าง')];
+  const n = ui.step = Math.min(ui.step, steps.length - 1), s = steps[n], bad = issues.filter((i) => i.level !== 'info');
+  return [el('div', { className: 'nav' }, el('button', { disabled: n === 0, onclick: () => goStep(n - 1) }, 'ก่อนหน้า'),
+    el('button', { className: 'main', onclick: () => (n < steps.length - 1 ? goStep(n + 1) : goStep(0)) }, n < steps.length - 1 ? 'ขั้นต่อไป' : 'เริ่มใหม่')),
+    el('p', { className: 'note' }, `ขั้น ${n + 1} จาก ${steps.length}`), el('h2', {}, s.title),
+    s.rows.length ? table(s.rows) : null,
+    s.check ? (issues.length ? el('ul', {}, issues.map((i) => el('li', {}, i.text))) : el('p', {}, 'ในซิมไม่พบจุดที่น่าสงสัย')) : null,
+    !s.last && bad.length ? el('p', { className: 'care' }, `วงจรนี้มีจุดที่ต้องแก้ก่อนต่อตาม: ${bad[0].text}`) : null,
+    el('h3', {}, 'เหตุผล'), s.note ? el('p', {}, s.note) : null, s.why.split('\n').map((t) => el('p', {}, t)), s.care ? el('p', { className: 'care' }, s.care) : null,
+    el('ol', { className: 'steps' }, steps.map((x, i) => el('li', { className: i === n ? 'now' : i < n ? 'done' : '' }, el('button', { onclick: () => goStep(i) }, `${i + 1}. ${x.title}`))))];
+}
+function syncGuide() {
+  const open = phone.matches ? ui.phoneOpen : ui.sideOpen;
+  if (ui.tab !== 'guide' || !open || view.mode === 'place' || !store.parts.length) { view.guide = null; return; }
+  const steps = makeGuide(store.geo, store.parts, store.sim), n = Math.min(ui.step, steps.length - 1);
+  view.guide = { shown: new Set(steps.slice(0, n + 1).map((s) => s.id).filter(Boolean)), now: steps[n].id || null, live: !!steps[n].last };
 }
 
 // ---------- แผงตรวจ ----------
@@ -184,7 +210,7 @@ function saveFile() {
 function helpPanel() {
   const li = (...x) => x.map((t) => el('li', {}, t));
   return [el('h2', {}, 'เริ่มต่อวงจร'),
-    el('ol', {}, li('เลือกอุปกรณ์จากแผงอุปกรณ์', 'แตะรูแรก แล้วแตะรูที่สอง หรือลากจากรูหนึ่งไปอีกรู', 'แตะอุปกรณ์บนแผ่นเพื่อแก้ค่า สลับขา หรือลบ', 'เปิดแผงตรวจ ดูว่ามีจุดไหนต่อผิดหรือยังลอยอยู่', 'แตะอุปกรณ์หรือรูเพื่อดูแรงดันและกระแส หรือใช้มัลติมิเตอร์วัดเหมือนของจริง')),
+    el('ol', {}, li('เลือกอุปกรณ์จากแผงอุปกรณ์', 'แตะรูแรก แล้วแตะรูที่สอง หรือลากจากรูหนึ่งไปอีกรู', 'แตะอุปกรณ์บนแผ่นเพื่อแก้ค่า สลับขา หรือลบ', 'เปิดแผงตรวจ ดูว่ามีจุดไหนต่อผิดหรือยังลอยอยู่', 'แตะอุปกรณ์หรือรูเพื่อดูแรงดันและกระแส หรือใช้มัลติมิเตอร์วัดเหมือนของจริง', 'เปิดแผงสอนต่อ เมื่อจะต่อลงแผ่นจริงทีละขั้น')),
     el('div', { className: 'row' }, el('button', { className: 'main', onclick: () => loadText(JSON.stringify(EXAMPLES[0].data)) }, 'เปิดวงจรตัวอย่าง')),
     el('h3', {}, 'อ่านผล'),
     el('ul', {}, li('จุดที่วิ่งคือทิศกระแสจาก + ไป − ยิ่งวิ่งเร็วกระแสยิ่งมาก', 'ตัวเลขในซิมเป็นค่าคาดหมาย ของจริงต่างได้ตามความคลาดเคลื่อนของอุปกรณ์ ใบงานที่ให้วัดจริงต้องจดค่าที่วัดเอง')),
@@ -226,6 +252,7 @@ function hintText() {
     const leg = (i) => (/^\d|ปลาย/.test(d.pins[i]) ? (i ? 'อีกปลาย' : 'ปลายแรก') : 'ขา ' + d.pins[i]);
     return view.firstPin ? `แตะรูสำหรับ${leg(1)}ของ${d.name}` : `แตะรูสำหรับ${leg(0)}ของ${d.name} หรือลากไปอีกรู`;
   }
+  if (view.guide) return view.guide.live ? 'เปิดไฟแล้ว เทียบค่ากับของจริง' : view.guide.now ? 'เสียบตามรูที่มีป้ายสีน้ำเงิน แล้วกดขั้นต่อไป' : 'โหมดสอนต่อ: อุปกรณ์ที่ยังไม่ถึงขั้นจะจางไว้';
   const p = store.part(view.selected);
   if (p) return `เลือก ${p.name} อยู่ ลากเพื่อย้าย หรือลากวงกลมที่ปลายขา`;
   if (view.hole) return `${holeName(view.hole)} ${voltText(view.hole) ? 'แรงดัน ' + voltText(view.hole) + ' ' : ''}ต่อถึงทุกรูที่มีแถบเหลือง`;
@@ -247,7 +274,7 @@ function drawHint() {
   if (view.mode === 'place') {
     if (view.firstPin) acts.push(el('button', { onclick: () => { view.firstPin = null; drawUI(); redraw(); } }, 'เริ่มใหม่'));
     acts.push(el('button', { className: 'main', onclick: stopPlace }, 'เสร็จ'));
-  } else if (p) {
+  } else if (p && !view.guide) {
     if (!PARTS[p.type].conductor) acts.push(el('button', { onclick: () => flipPart(p.id) }, 'สลับขา'));
     acts.push(el('button', { className: 'danger', onclick: () => deletePart(p.id) }, 'ลบ'));
   }
@@ -256,6 +283,9 @@ function drawHint() {
 
 // ---------- รวม ----------
 function drawUI() {
+  syncGuide();
+  const building = !!view.guide && !view.guide.live;
+  redraw();
   const order = { error: 0, warn: 1, info: 2 };
   const issues = [...checkCircuit(store.geo, store.parts), ...(store.sim ? checkRatings(store.parts, store.sim) : [])].sort((a, b) => order[a.level] - order[b.level]), count = issues.filter((i) => i.level !== 'info').length;
   // บนคอมแผงอุปกรณ์อยู่ซ้ายตลอด แท็บอุปกรณ์มีเฉพาะมือถือ
@@ -277,8 +307,9 @@ function drawUI() {
   $('body').scrollTop = keep;
   document.querySelectorAll('.part').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === view.placeType)));
   $('btn-parts').setAttribute('aria-pressed', String(ui.partsOpen));
-  $('btn-power').textContent = store.prefs.power ? 'ไฟเปิดอยู่' : 'ไฟปิดอยู่';
-  $('btn-power').setAttribute('aria-pressed', String(store.prefs.power));
+  $('btn-power').textContent = building ? 'ยังไม่เปิดไฟ' : store.prefs.power ? 'ไฟเปิดอยู่' : 'ไฟปิดอยู่';
+  $('btn-power').disabled = building;
+  $('btn-power').setAttribute('aria-pressed', String(!building && store.prefs.power));
   $('btn-undo').disabled = !store.undoStack.length;
   $('btn-redo').disabled = !store.redoStack.length;
   drawHint();
