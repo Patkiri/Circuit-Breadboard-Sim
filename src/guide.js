@@ -6,7 +6,7 @@ function fullName(p) {
 }
 function buildOrder(board, parts) {
   const strip = (h) => board.holes.get(h).strip;
-  const todo = parts.filter((p) => !PARTS[p.type].bench), supplies = parts.filter((p) => p.type === 'supply');
+  const todo = parts.filter((p) => !PARTS[p.type].bench), supplies = parts.filter(isSource);
   const queue = supplies.map((p) => strip(p.pins[0])), seen = new Set(queue), out = [];
   while (todo.length) {
     if (!queue.length) { const s = strip(todo[0].pins[0]); queue.push(s); seen.add(s); }
@@ -21,7 +21,7 @@ function buildOrder(board, parts) {
 }
 function whyPart(board, parts, p) {
   const strip = (h) => board.holes.get(h).strip, nets = makeNets(board, parts), d = PARTS[p.type];
-  const supplies = parts.filter((q) => q.type === 'supply');
+  const supplies = parts.filter(isSource);
   const plus = supplies.map((s) => nets.of(s.pins[0])), minus = supplies.map((s) => nets.of(s.pins[1]));
   const mates = (h) => parts.filter((q) => q.id !== p.id && !PARTS[q.type].bench && q.pins.some((x) => strip(x) === strip(h))).map((q) => q.name).join(', ');
   if (d.conductor) {
@@ -37,7 +37,7 @@ function whyPart(board, parts, p) {
   }
   const join = p.pins.map((h, i) => {
     const who = mates(h);
-    return who ? `ขา ${d.pins[i]} อยู่${stripName(strip(h))} เดียวกับ ${who} จึงต่อถึงกันเองโดยไม่ต้องใช้สายเพิ่ม` : '';
+    return who ? `${pinLabel(p, i)} อยู่${stripName(strip(h))} เดียวกับ ${who} จึงต่อถึงกันเองโดยไม่ต้องใช้สายเพิ่ม` : '';
   }).filter(Boolean);
   return [d.about, ...(d.bench ? [] : join)].join('\n');
 }
@@ -51,21 +51,22 @@ function makeGuide(board, parts, sim) {
   const steps = [{ title: 'เตรียมของ', rows: [...count].map(([k, n]) => [k, `${n} ${k === PARTS.wire.name ? 'เส้น' : 'ชิ้น'}`]),
     why: 'หยิบให้ครบก่อนเริ่ม และปิดเอาต์พุตแหล่งจ่ายไว้จนกว่าจะต่อเสร็จ ถ้าเสียบพลาดระหว่างทางจะไม่มีอะไรเสีย' }];
   for (const p of buildOrder(board, parts)) {
-    const d = PARTS[p.type], rows = p.pins.map((h, i) => [/^\d/.test(d.pins[i]) ? 'ขา ' + d.pins[i] : d.pins[i], board.holes.get(h).name]);
+    const d = PARTS[p.type], rows = p.pins.map((h, i) => [pinLabel(p, i), board.holes.get(h).name]);
     if (p.type === 'resistor') rows.push(['แถบสี', resistorBands(p.props.ohm).map((b) => b[0]).join(' ')]);
     if (p.type === 'supply') rows.push(['ตั้งแรงดัน', `${p.props.volt} V`], ['จำกัดกระแส', `${p.props.limit} mA`]);
-    if (p.type === 'meter') rows.push(['โหมด', p.props.mode === 'A' ? 'กระแส DC' : 'แรงดัน DC']);
+    if (p.type === 'meter') rows.push(['โหมด', d.fields[0].options.find((o) => o[0] === p.props.mode)[1]]);
+    if (p.type === 'gen') rows.push(['รูปคลื่น', d.fields[0].options.find((o) => o[0] === p.props.wave)[1]], ['ความถี่', fmtSI(p.props.freq, 'Hz')], ['ยอดคลื่น', `${p.props.amp} Vp`], ['offset', `${p.props.offset} V`]);
     steps.push({ id: p.id, title: (d.bench ? 'ต่อ ' : 'เสียบ ') + (d.conductor ? `${p.name} ${d.name}` : fullName(p)), rows, note: p.note,
-      why: p.type === 'supply' ? 'ต่อแหล่งจ่ายเป็นลำดับท้าย โดยยังไม่เปิดเอาต์พุต' : whyPart(board, parts, p),
-      care: d.polar ? 'มีขั้ว ห้ามเสียบกลับ: ' + d.how : p.type === 'meter' ? d.how : '' });
+      why: isSource(p) ? 'ต่อแหล่งจ่ายเป็นลำดับท้าย โดยยังไม่เปิดเอาต์พุต' : whyPart(board, parts, p),
+      care: d.footprint ? d.how : d.polar ? 'มีขั้ว ห้ามเสียบกลับ: ' + d.how : p.type === 'meter' ? d.how : '' });
   }
   steps.push({ check: true, title: 'ตรวจก่อนเปิดไฟ', rows: [], why: 'ไล่ดูทุกขาบนแผ่นจริงว่าลงเลขแถวตรงกับในซิม ผิดแค่หนึ่งแถววงจรก็ขาดแล้ว' });
-  const rows = [];
+  const rows = [], moving = isDynamic(parts);
   if (sim && sim.ok) for (const p of parts) {
     const r = sim.parts.get(p.id), d = PARTS[p.type];
-    if (d.conductor) continue;
-    rows.push([p.name, p.type === 'meter' ? fmtUnit(p.props.mode === 'A' ? r.i : r.v, p.props.mode) : `${fmtUnit(r.v, 'V')} · ${fmtUnit(r.i, 'A')}`]);
+    if (d.conductor || d.links || (moving && p.type !== 'meter')) continue;
+    rows.push([p.name, p.type === 'meter' ? d.screen(p.props, readMeter(p) || r)[0] : p.type === 'opamp' ? `ออก ${fmtUnit(r.v, 'V')}` : p.type === 'pot' ? fmtUnit(Math.abs(r.v), 'V') : `${fmtUnit(r.v, 'V')} · ${fmtUnit(r.i, 'A')}`]);
   }
-  steps.push({ last: true, title: 'เปิดไฟแล้วเทียบค่า', rows, why: rows.length ? 'นี่คือค่าที่คาดว่าจะได้ ของจริงต่างได้บ้างตามความคลาดเคลื่อนของอุปกรณ์ ถ้าต่างมากให้ปิดไฟก่อนแล้วไล่ตรวจจากขั้ว +' : 'เปิดไฟในซิมและใส่แหล่งจ่ายก่อน จึงจะเห็นค่าที่คาดไว้' });
+  steps.push({ last: true, title: 'เปิดไฟแล้วเทียบค่า', rows, why: moving ? 'วงจรนี้ค่าเปลี่ยนตามเวลา ดูรูปคลื่นในแผงกราฟ และเทียบกับค่าที่มิเตอร์อ่านได้' : rows.length ? 'นี่คือค่าที่คาดว่าจะได้ ของจริงต่างได้บ้างตามความคลาดเคลื่อนของอุปกรณ์ ถ้าต่างมากให้ปิดไฟก่อนแล้วไล่ตรวจจากขั้ว +' : 'เปิดไฟในซิมและใส่แหล่งจ่ายก่อน จึงจะเห็นค่าที่คาดไว้' });
   return steps;
 }

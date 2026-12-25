@@ -63,8 +63,8 @@ function makeNets(board, parts) {
     while (parent.has(s)) s = parent.get(s);
     return s;
   };
-  for (const p of parts) if (PARTS[p.type].conductor) {
-    const a = find(board.holes.get(p.pins[0]).strip), b = find(board.holes.get(p.pins[1]).strip);
+  for (const p of parts) for (const [x, y] of PARTS[p.type].conductor ? [[0, 1]] : PARTS[p.type].links ? PARTS[p.type].links(p.props) : []) {
+    const a = find(board.holes.get(p.pins[x]).strip), b = find(board.holes.get(p.pins[y]).strip);
     if (a !== b) parent.set(a, b);
   }
   return {
@@ -83,7 +83,7 @@ function checkCircuit(board, parts) {
     bump(pinsInStrip, board.holes.get(h).strip);
     if (!PARTS[p.type].conductor) bump(pinsInNet, nets.of(h));
   }
-  const supplies = parts.filter((p) => p.type === 'supply');
+  const supplies = parts.filter(isSource);
   for (const p of parts) {
     const def = PARTS[p.type];
     if (def.conductor) {
@@ -91,9 +91,13 @@ function checkCircuit(board, parts) {
         add('info', `ปลายสาย ${p.name} ที่ ${board.holes.get(h).name} ยังไม่เจอขาอื่น`, 'แถบโลหะตรงนั้นมีแค่สายเส้นนี้เสียบอยู่ ไฟจึงไปต่อไม่ได้', p.id);
       continue;
     }
+    if (def.footprint) {
+      if (!def.loose) p.pins.forEach((h, i) => { if (pinsInNet.get(nets.of(h)) === 1) add('info', `${p.name} ${pinLabel(p, i)} ยังไม่ต่อกับอุปกรณ์อื่น`, `เสียบอยู่ที่ ${board.holes.get(h).name}`, p.id); });
+      continue;
+    }
     const [a, b] = p.pins.map(nets.of);
     if (a === b) {
-      if (p.type === 'supply') add('error', `${p.name} ลัดวงจร`, 'ขั้ว + กับ − ต่อถึงกันโดยตรง กระแสจะพุ่งสูงมาก ของจริงห้ามเปิดไฟ', p.id);
+      if (isSource(p)) add('error', `${p.name} ลัดวงจร`, 'ขั้ว + กับ − ต่อถึงกันโดยตรง กระแสจะพุ่งสูงมาก ของจริงห้ามเปิดไฟ', p.id);
       else add('warn', `ขาทั้งสองของ ${p.name} อยู่จุดเดียวกัน`, 'รูที่เสียบต่อถึงกันอยู่แล้ว กระแสจะอ้อมไปทางโลหะ ไม่ผ่านตัวอุปกรณ์ ลองย้ายขาหนึ่งไปอีกแถว', p.id);
       continue;
     }
@@ -101,7 +105,7 @@ function checkCircuit(board, parts) {
       if (pinsInNet.get(nets.of(h)) === 1)
         add('info', `${p.name} ขา ${def.pins[i]} ยังไม่ต่อกับอุปกรณ์อื่น`, `เสียบอยู่ที่ ${board.holes.get(h).name} แต่ยังไม่ครบวงจร`, p.id);
     });
-    if (p.type === 'meter' && p.props.mode === 'A') for (const s of supplies) {
+    if (p.type === 'meter' && p.props.mode[0] === 'A') for (const s of supplies) {
       const [sp, sn] = s.pins.map(nets.of);
       if ((a === sp && b === sn) || (a === sn && b === sp))
         add('error', `${p.name} โหมดกระแสคร่อม ${s.name}`, 'โหมดกระแสมีความต้านทานต่ำมาก จึงเหมือนลัดวงจร ของจริงฟิวส์ขาด ให้แทรกอนุกรมในวงจรแทน', p.id);
@@ -112,7 +116,7 @@ function checkCircuit(board, parts) {
         add('error', `${p.name} ต่อตรงกับ ${s.name}`, 'ไม่มีตัวต้านทานช่วยจำกัดกระแส LED ของจริงเสียได้ทันที ใส่ตัวต้านทานคั่นก่อน', p.id);
     }
   }
-  if (parts.length && !supplies.length) add('info', 'ยังไม่มีแหล่งจ่ายไฟ', 'วงจรจะทำงานได้ต้องมีแหล่งจ่าย อยู่ในหมวดแหล่งจ่าย', null);
+  if (parts.length && !supplies.length) add('info', 'ยังไม่มีแหล่งจ่ายไฟ', 'วงจรจะทำงานได้ต้องมีแหล่งจ่าย อยู่ในหมวดแหล่งจ่ายและมิเตอร์', null);
   const rank = { error: 0, warn: 1, info: 2 };
   return out.sort((x, y) => rank[x.level] - rank[y.level]);
 }

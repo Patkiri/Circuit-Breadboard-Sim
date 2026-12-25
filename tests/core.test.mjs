@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const src = ['board', 'parts', 'sim', 'guide', 'store'].map((f) => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n');
-const { makeBoard, makeNets, checkCircuit, cleanCircuit, resistorBands, nearestE24, EXAMPLES, simulate, checkRatings, makeGuide } =
-  new Function(src + ';return {makeBoard,makeNets,checkCircuit,cleanCircuit,resistorBands,nearestE24,EXAMPLES,simulate,checkRatings,makeGuide}')();
+const src = ['board', 'parts', 'sim', 'guide', 'live', 'store'].map((f) => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n');
+const { makeBoard, makeNets, checkCircuit, cleanCircuit, resistorBands, nearestE24, EXAMPLES, simulate, checkRatings, makeGuide, buildSim, footprintPins, flipPins, slowFactor, PARTS } =
+  new Function(src + ';return {makeBoard,makeNets,checkCircuit,cleanCircuit,resistorBands,nearestE24,EXAMPLES,simulate,checkRatings,makeGuide,buildSim,footprintPins,flipPins,slowFactor,PARTS}')();
 const load = (parts, board = {}) => { const r = cleanCircuit({ board, parts }); return { ...r, geo: makeBoard(r.circuit.board), parts: r.circuit.parts }; };
 
 test('จำนวนรูตรงกับแผ่นจริง', () => {
@@ -117,7 +117,7 @@ test('เตือนเมื่อเกินพิกัด', () => {
 });
 test('วงจรสุ่ม 400 แบบ: คำนวณสำเร็จและกระแสเข้าออกทุกจุดเท่ากัน', () => {
   let seed = 7, fail = 0, worst = 0;
-  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+  const rnd = (n) => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return Math.floor((((x ^ (x >>> 14)) >>> 0) / 4294967296) * n); };
   const kinds = ['wire', 'resistor', 'resistor', 'diode', 'zener', 'led', 'led', 'meter'];
   for (let t = 0; t < 400; t++) {
     const parts = [PS(1 + rnd(30), 20 + rnd(2000), ['j1', 'j2'])];
@@ -143,4 +143,98 @@ test('โหมดสอนต่อ: ครบทุกชิ้น ชิ้�
   assert.ok(g.at(-1).last && g.at(-1).rows.length === 3);
   const loose = load([W('a1', 'a5'), R(100, 'b20', 'b25')]);
   assert.equal(makeGuide(loose.geo, loose.parts, null).filter((s) => s.id).length, 2);
+});
+
+// ---------- อุปกรณ์หลายขา ----------
+const B = (model, hole = 'f10') => ({ type: 'bjt', pins: ['', '', ''].map((_, i) => hole[0] + (Number(hole.slice(1)) + i)), props: { model } });
+test('footprint: คร่อมร่องกลาง กลับด้านได้ และไฟล์ที่ขาผิดตำแหน่งถูกปฏิเสธ', () => {
+  const g = makeBoard({ size: 'full', split: false }), p = footprintPins(g, 'opamp', 'c10');
+  assert.deepEqual(p, ['e10', 'e11', 'e12', 'e13', 'f13', 'f12', 'f11', 'f10']);
+  assert.equal(footprintPins(g, 'opamp', 'a62'), null);
+  for (const type of ['opamp', 'button', 'bjt']) {
+    const q = footprintPins(g, type, 'f20');
+    assert.equal(load([{ type, pins: flipPins(type, q) }]).dropped, 0, type);
+  }
+  assert.equal(load([{ type: 'bjt', pins: ['a1', 'a2', 'a4'] }]).dropped, 1);
+});
+test('ทรานซิสเตอร์: อัตราขยาย อิ่มตัว และ PNP', () => {
+  // E B C = f10 f11 f12
+  const act = run([PS(10), W('T-6', 'j10'), R(1e6, 'T+7', 'j11'), R(1000, 'T+8', 'j12'), B('2N3904')]).r('Q1');
+  assert.equal(act.state, 'ACT');
+  near(act.i / act.ib, 200, 1);
+  const sat = run([PS(5), W('T-6', 'j10'), R(10000, 'T+7', 'j11'), R(1000, 'T+8', 'j12'), B('2N3904')]).r('Q1');
+  assert.equal(sat.state, 'SAT');
+  assert.ok(sat.v < 0.25 && sat.v > 0);
+  const pnp = run([PS(5), W('T+6', 'j10'), R(10000, 'T-7', 'j11'), R(1000, 'T-8', 'j12'), B('2N3906')]).r('Q1');
+  assert.equal(pnp.state, 'SAT');
+  near(-pnp.i, 0.0049, 1e-4);
+});
+test('7805: คงที่ 5 V, ไฟเข้าต่ำ, และชนลิมิต', () => {
+  const u = (v, ohm) => run([PS(v, 5000), { type: 'reg', pins: ['f10', 'f11', 'f12'], props: { model: '7805' } }, W('T+7', 'j10'), W('T-7', 'j11'), R(ohm, 'j12', 'T-12')]).r('U1');
+  const a = u(9, 100);
+  near(a.v, 5, 0.01); near(a.i, 0.05, 1e-3); near(a.w, 0.2 + 9 * 0.0045, 0.01);
+  const b = u(5, 100);
+  assert.equal(b.state, 'DROP'); near(b.v, 3.3, 0.01);
+  assert.equal(u(9, 1).state, 'LIM');
+});
+const amp = { type: 'opamp', pins: ['e10', 'e11', 'e12', 'e13', 'f13', 'f12', 'f11', 'f10'], props: { model: 'LM358' } };
+const power = [PS(12), W('T+6', 'j10'), W('B-8', 'a13'), W('T-50', 'B-50')];
+test('op-amp: ขยาย 3 เท่า และเปรียบเทียบแบบ Schmitt ไม่ค้างกลาง', () => {
+  // IN+ ได้ 12 × 1k/12k = 1 V
+  const div = [W('T+12', 'j20'), R(11000, 'h20', 'h25'), W('j25', 'd12'), R(1000, 'c12', 'B-10')];
+  const c = run([...power, amp, ...div, R(2000, 'd10', 'd16'), W('c16', 'c11'), R(1000, 'b11', 'B-5')]);
+  near(c.r('U1').v, 3, 0.01);
+  // ป้อนกลับบวก: OUT ไป IN+ ต้องไปสุดฝั่งใดฝั่งหนึ่ง
+  const s = run([...power, amp, ...div, R(1000, 'd10', 'd16'), W('c16', 'b12'), R(10000, 'd11', 'B-14')]).r('U1');
+  assert.notEqual(s.state, 'LIN');
+});
+
+// ---------- เวลา ----------
+const runFor = (parts, time, n) => { const c = load(parts); assert.equal(c.dropped, 0); const sim = buildSim(c.geo, c.parts, null); for (let i = 0; i < n; i++) assert.ok(sim.step(time / n)); return { ...c, sim, r: (x) => sim.parts.get(c.parts.find((p) => p.name === x).id) }; };
+test('RC ชาร์จตาม 1 − e^(−t/RC) และแก้วงจรแล้วประจุยังอยู่', () => {
+  const parts = [PS(5), R(10000, 'T+2', 'j5'), { type: 'ecap', pins: ['h5', 'h8'], props: { farad: 1e-4 } }, W('j8', 'T-6')];
+  const c = runFor(parts, 1, 1000);
+  near(c.r('C1').v, 5 * (1 - Math.exp(-1)), 0.003);
+  const again = buildSim(c.geo, c.parts, c.sim);
+  again.step(0.001);
+  near(again.parts.get(c.parts[2].id).v, c.r('C1').v, 0.01);
+  near(run(parts).r('C1').v, 5, 0.001);
+});
+test('RL และวงจรสั่น LC: เวลาคงตัว ความถี่ และแอมพลิจูดถูก', () => {
+  const rl = runFor([PS(5), R(100, 'T+2', 'j5'), { type: 'coil', pins: ['h5', 'h10'], props: { henry: 0.1 } }, W('j10', 'T-6')], 1e-3, 500);
+  near(rl.r('L1').i, (5 / 100.1) * (1 - Math.exp(-1.001)), 1e-4);
+  // RLC อนุกรม R=60 (รวม 50 Ω ในเครื่องกำเนิดสัญญาณ) L=10mH C=1µF เทียบผลเฉลยตรง
+  const L = 0.01, C = 1e-6, Rt = 60.11, a = Rt / 2 / L, w = Math.sqrt(1 / L / C - a * a), t = 1.3e-3;
+  const x = runFor([{ type: 'gen', pins: ['T+1', 'T-1'], props: { freq: 1, amp: 0, offset: 5 } }, R(10, 'T+2', 'j5'), { type: 'coil', pins: ['h5', 'h10'], props: { henry: L } }, { type: 'cap', pins: ['g10', 'g13'], props: { farad: C } }, W('j13', 'T-10')], t, 6000);
+  near(x.r('C1').v, 5 * (1 - Math.exp(-a * t) * (Math.cos(w * t) + (a / w) * Math.sin(w * t))), 0.06);
+});
+test('ความเร็วเวลาอัตโนมัติทำให้สัญญาณดูทัน', () => {
+  const g = (freq) => [{ type: 'gen', props: { freq } }];
+  assert.equal(slowFactor(g(50), 'auto'), 100);
+  assert.equal(slowFactor(g(1000), 'auto'), 1000);
+  assert.equal(slowFactor(g(1000), 1), 1000);
+  assert.equal(slowFactor([], 'auto'), 1);
+});
+test('สุ่มรวมทุกอุปกรณ์: ไฟตรง 1500 วงจร และเดินเวลา 150 วงจร', () => {
+  let seed = 11, fail = [], worst = 0;
+  const rnd = (n) => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return Math.floor((((x ^ (x >>> 14)) >>> 0) / 4294967296) * n); };
+  const kinds = Object.keys(PARTS).filter((k) => k !== 'supply'), geo = makeBoard({ size: 'full', split: false });
+  const kcl = (c, sim) => { const sum = {}; for (const p of c.parts) sim.parts.get(p.id).pins.forEach((i, k) => { const s = c.geo.holes.get(p.pins[k]).strip; sum[s] = (sum[s] || 0) + i; }); return Math.max(...Object.values(sum).map(Math.abs)); };
+  for (let t = 0; t < 1650; t++) {
+    const parts = [PS(1 + rnd(24), 50 + rnd(1500), ['j1', 'j2'])];
+    for (let k = 0; k < 4 + rnd(10); k++) {
+      const type = kinds[rnd(kinds.length)], h = 'abcdefghi'[rnd(9)] + (1 + rnd(9));
+      const pins = PARTS[type].footprint ? footprintPins(geo, type, h) : [h, 'abcdefghi'[rnd(9)] + (1 + rnd(9))];
+      const m = PARTS[type].fields.find((f) => f.key === 'model');
+      if (pins) parts.push({ type, pins, props: { ohm: 10 ** (2 + rnd(4)), on: !!rnd(2), pos: rnd(101), model: m && m.options[rnd(m.options.length)][0], freq: 50, amp: 5 } });
+    }
+    const c = load(parts), live = t >= 1500;
+    const sim = live ? buildSim(c.geo, c.parts, null) : simulate(c.geo, c.parts);
+    if (live) for (let i = 0; i < 60 && sim.ok; i++) sim.step(1e-3 / 3);
+    if (!sim.ok) { fail.push(`${live ? 'เวลา' : 'นิ่ง'}: ${c.parts.map((p) => p.type + ':' + p.pins.join('-')).join(' ')}`); continue; }
+    worst = Math.max(worst, kcl(c, sim));
+  }
+  // วงจรสุ่มมีแบบที่ต่อผิดจนไร้ความหมาย ยอมให้ไม่สำเร็จได้ไม่เกิน 1 ใน 500 และซิมต้องบอกผู้ใช้ตรงๆ
+  assert.ok(fail.length <= 3, `คำนวณไม่สำเร็จ ${fail.length} วงจร เช่น ${fail.slice(0, 3).join(' | ')}`);
+  assert.ok(worst < 1e-3, `กระแสไม่สมดุล ${worst} A`);
 });

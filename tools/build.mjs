@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const root = new URL('../', import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), 'utf8');
 const { version } = JSON.parse(read('package.json'));
-const js = ['board', 'parts', 'sim', 'guide', 'store', 'view', 'ui'].map((f) => `// ===== ${f}.js =====\n` + read(`src/${f}.js`)).join('\n');
+const js = ['board', 'parts', 'sim', 'guide', 'live', 'store', 'view', 'ui'].map((f) => `// ===== ${f}.js =====\n` + read(`src/${f}.js`)).join('\n');
 const html = read('src/index.html')
   .replace('/*CSS*/', () => '\n' + read('src/style.css'))
   .replace('/*VERSION*/', () => `รุ่นทดสอบ ${version}`)

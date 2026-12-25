@@ -7,7 +7,7 @@ const view = {
   onSelect() {}, onHint() {}, onHover() {},
 };
 // ระหว่างสอนต่อยังไม่เปิดไฟ จึงไม่แสดงผลคำนวณจนถึงขั้นท้าย
-const shownResult = (id) => (view.guide && !view.guide.live ? undefined : store.result(id));
+const shownResult = (id) => (view.guide && !view.guide.live ? undefined : store.part(id) && store.part(id).type === 'meter' ? readMeter(store.part(id)) : store.result(id));
 const svg = document.getElementById('svg');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const LEFT = -0.6 * U;
@@ -76,29 +76,44 @@ function drawPart(p, pts, ghost) {
   const def = PARTS[p.type], sel = !ghost && p.id === (view.guide ? view.guide.now : view.selected), r = ghost ? undefined : shownResult(p.id);
   if (p.type === 'wire') return cable(wirePath(pts[0], pts[1]), wireColor(p), sel) + pts.map(tip).join('');
   if (def.bench) return pts.map((q, i) => cable(benchPath(p, i, q), i ? '#2b2d30' : '#d3302f', sel) + tip(q)).join('') + drawBench(p, sel, r);
-  const [a, b] = pts, len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-  const glow = sel ? `<path d="M0 0H${len}" stroke="#ffd34d" stroke-width="28" stroke-linecap="round" opacity=".75"/>` : '';
-  return `<g transform="translate(${a[0]} ${a[1]}) rotate(${ang})">${glow}${def.draw(len, p.props, r)}</g>` + pts.map(tip).join('');
+  const a = pts[0], b = pts[def.axis || 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+  const box = [Math.min(...pts.map((q) => q[0])) - 15, Math.min(...pts.map((q) => q[1])) - 15, Math.max(...pts.map((q) => q[0])) + 15, Math.max(...pts.map((q) => q[1])) + 15];
+  const ring = sel && def.footprint ? `<rect x="${box[0]}" y="${box[1]}" width="${box[2] - box[0]}" height="${box[3] - box[1]}" rx="8" fill="#ffd34d" opacity=".75"/>` : '';
+  const glow = sel && !def.footprint ? `<path d="M0 0H${len}" stroke="#ffd34d" stroke-width="28" stroke-linecap="round" opacity=".75"/>` : '';
+  return ring + `<g transform="translate(${a[0]} ${a[1]}) rotate(${ang})">${glow}${def.draw(len, p.props, r)}</g>` + pts.map(tip).join('');
 }
 // จุดวิ่งตามทิศกระแส (จาก + ไป −) ยิ่งกระแสมากยิ่งวิ่งเร็ว
 function flow(d, i) {
-  if (Math.abs(i) < 1e-6) return '';
-  const t = Math.min(4, Math.max(0.25, 0.9 * Math.pow(Math.abs(i) / 0.01, -0.45)));
-  return `<path d="${d}" class="flow" style="animation-duration:${t.toFixed(2)}s;animation-direction:${i > 0 ? 'normal' : 'reverse'}"/>`;
+  return Math.abs(i) < 1e-6 ? '' : `<path d="${d}" class="flow" data-i="${i}"/>`;
+}
+// เลื่อนจุดด้วยตัวนับกลาง เพื่อให้วิ่งต่อเนื่องแม้ภาพถูกวาดใหม่ระหว่างเดินเวลา
+const phases = new Map();
+function moveFlow(dt) {
+  for (const n of L.parts.querySelectorAll('.flow')) {
+    const key = n.dataset.key, i = Number(n.dataset.i), v = 16 / Math.min(4, Math.max(0.25, 0.9 * Math.pow(Math.abs(i) / 0.01, -0.45)));
+    const x = ((phases.get(key) || 0) - Math.sign(i) * v * dt) % 16;
+    phases.set(key, x);
+    n.style.strokeDashoffset = x.toFixed(2);
+  }
 }
 function drawFlow(p, pts) {
+  let k = 0;
+  return pathsFlow(p, pts).replace(/data-i/g, () => `data-key="${p.id}:${k}" style="stroke-dashoffset:${(phases.get(`${p.id}:${k++}`) || 0).toFixed(2)}" data-i`);
+}
+function pathsFlow(p, pts) {
+  if (PARTS[p.type].footprint) return '';
   const r = shownResult(p.id);
   if (!r) return '';
   if (PARTS[p.type].bench) {
     // แหล่งจ่าย: กระแสออกจากขั้ว + กลับเข้าขั้ว − ส่วนมิเตอร์กลับกัน
-    const out = p.type === 'supply' ? r.i : -r.i;
+    const out = isSource(p) ? r.i : -r.i;
     return flow(benchPath(p, 0, pts[0]), out) + flow(benchPath(p, 1, pts[1]), -out);
   }
   return flow(p.type === 'wire' ? wirePath(pts[0], pts[1]) : `M${pts[0]}L${pts[1]}`, r.i);
 }
 function drawBench(p, sel, r) {
   const [x, y] = p.pos, [big, small] = PARTS[p.type].screen(p.props, r), meter = p.type === 'meter';
-  const shell = meter ? '#d9a522' : 'url(#case)', ink = meter ? '#241c05' : '#dfe5e6', lcd = meter ? '#c9d6c2' : '#10201a', seg = meter ? '#1c2a1d' : '#7df0b0';
+  const shell = meter ? '#d9a522' : p.type === 'gen' ? '#2f5276' : 'url(#case)', ink = meter ? '#241c05' : '#dfe5e6', lcd = meter ? '#c9d6c2' : '#10201a', seg = meter ? '#1c2a1d' : '#7df0b0';
   return `<g transform="translate(${x} ${y})">
     <rect x="3" y="6" width="150" height="104" rx="8" fill="#000" opacity=".25"/>
     <rect width="150" height="104" rx="8" fill="${shell}" stroke="${sel ? '#ffd34d' : '#1a1e20'}" stroke-width="${sel ? 4 : 1}"/>
@@ -112,8 +127,8 @@ function drawBench(p, sel, r) {
 function drawLabel(p, pts, taken) {
   const def = PARTS[p.type];
   if (!store.prefs.labels || def.bench || p.type === 'wire') return '';
-  const [a, b] = pts, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, flat = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
-  const off = p.type === 'led' ? 34 : 25;
+  const a = pts[0], b = pts[def.axis || 1], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, flat = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
+  const off = def.labelOff || (/led|cap/.test(p.type) ? 34 : 25);
   const txt = p.name + (def.summary ? ' ' + def.summary(p.props) : '');
   // ซูมออกแล้วตัวหนังสือต้องยังอ่านได้ จึงขยายสวนกับการซูม (มีเพดานไม่ให้บังแผ่น)
   const fs = Math.min(20, Math.max(13, 12 / view.k)), w = txt.length * fs * 0.56 + 8;
@@ -154,7 +169,9 @@ function render() {
     const moving = d && d.id === p.id;
     const q = moving && d.pos ? { ...p, pos: d.pos } : p;
     const pts = moving && d.pts ? d.pts : p.pins.map(pinXY);
-    const hit = PARTS[p.type].bench
+    const xs = pts.map((t) => t[0]), ys = pts.map((t) => t[1]);
+    const hit = PARTS[p.type].footprint ? `<rect x="${Math.min(...xs) - 12}" y="${Math.min(...ys) - 12}" width="${Math.max(...xs) - Math.min(...xs) + 24}" height="${Math.max(...ys) - Math.min(...ys) + 24}" class="hit box"/>`
+      : PARTS[p.type].bench
       ? pts.map((t, i) => `<path d="${benchPath(q, i, t)}" class="hit"/>`).join('')
       : `<path d="${p.type === 'wire' ? wirePath(pts[0], pts[1]) : `M${pts[0]}L${pts[1]}`}" class="hit${p.type === 'wire' ? '' : ' fat'}"/>`;
     html += `<g data-id="${p.id}" opacity="${moving && d.error ? 0.45 : later(p) ? 0.1 : 1}">${drawPart(q, pts)}${hit}</g>`;
@@ -165,16 +182,23 @@ function render() {
 
   let topHtml = '';
   const now = view.guide && store.part(view.guide.now);
-  if (now) topHtml += now.pins.map((h, i) => callout(h, false, i > 0 && Math.abs(pinXY(h)[0] - pinXY(now.pins[0])[0]) * view.k < 110)).join('');
+  if (now) topHtml += now.pins.map((h, i) => {
+    if (PARTS[now.type].footprint) return i && i !== PARTS[now.type].axis ? '' : callout(h, false, pinXY(h)[1] >= pinXY(now.pins.at(-1))[1] && i > 0);
+    return callout(h, false, i > 0 && Math.abs(pinXY(h)[0] - pinXY(now.pins[0])[0]) * view.k < 110);
+  }).join('');
   const sel = !view.guide && store.part(view.selected);
-  if (sel && view.mode === 'select') {
+  if (sel && view.mode === 'select' && !PARTS[sel.type].footprint) {
     const pts = d && d.pts ? d.pts : sel.pins.map(pinXY);
     topHtml += pts.map((q, i) => `<circle data-lead="${i}" cx="${q[0]}" cy="${q[1]}" r="9" fill="#fff" fill-opacity=".55" stroke="#1f5fbf" stroke-width="3" style="cursor:grab"/>`).join('');
   }
   if (d && d.target) topHtml += callout(d.target, d.error);
   if (view.mode === 'place') {
     const c = view.cursor && g.holes.get(view.cursor);
-    if (view.firstPin) {
+    if (PARTS[view.placeType].footprint) {
+      const pins = c && footprintPins(g, view.placeType, c.id), err = c && store.pinError(view.placeType, pins || [null]);
+      if (pins) topHtml += `<g opacity="${err ? 0.35 : 0.75}">${drawPart({ type: view.placeType, name: '', pins, props: cleanProps(view.placeType, view.placeProps) }, pins.map(pinXY), true)}</g>`;
+      if (c) topHtml += callout(pins ? pins[0] : c.id, err);
+    } else if (view.firstPin) {
       const a = pinXY(view.firstPin);
       topHtml += `<circle cx="${a[0]}" cy="${a[1]}" r="9" fill="none" stroke="#1f5fbf" stroke-width="3"/>`;
       if (c && c.id !== view.firstPin) {
@@ -251,12 +275,22 @@ function stopPlace() {
   view.onSelect();
 }
 function select(id) { view.selected = id; view.hole = null; view.onSelect(); }
-function flipPart(id) { store.change(() => { store.part(id).pins.reverse(); }); }
+function flipPart(id) { store.change(() => { const p = store.part(id); p.pins = flipPins(p.type, p.pins); }); }
 function deletePart(id) {
   store.change((c) => { c.parts = c.parts.filter((p) => p.id !== id); });
   select(null);
 }
+// แตะซ้ำที่สวิตช์ซึ่งเลือกอยู่ = กดหรือเลื่อน
+function toggleSwitch(p) { store.change(() => { store.part(p.id).props.on = !p.props.on; }); }
 function tapHole(hole) {
+  if (PARTS[view.placeType].footprint) {
+    const pins = footprintPins(store.geo, view.placeType, hole);
+    const err = pins ? store.pinError(view.placeType, pins) : PARTS[view.placeType].anchorRow ? `${PARTS[view.placeType].name}ต้องวางคร่อมร่องกลาง แตะที่แถว a–j และเผื่อที่ด้านขวา` : 'ที่ไม่พอสำหรับทุกขา ลองแตะรูอื่น';
+    if (err) return view.onHint(err);
+    const part = store.addPart(view.placeType, pins, view.placeProps);
+    stopPlace();
+    return select(part.id);
+  }
   if (!view.firstPin) {
     const o = store.occupant(hole);
     if (o) return view.onHint(`${store.geo.holes.get(hole).name} มี ${o.name} เสียบอยู่แล้ว ใช้รูอื่นในแถวเดียวกันแทนได้`);
@@ -304,14 +338,14 @@ svg.addEventListener('pointerdown', (e) => {
     return redraw();
   }
   const sel = store.part(view.selected);
-  if (sel) {
+  if (sel && !PARTS[sel.type].footprint) {
     const reach = Math.max(10, (view.touch ? 22 : 11) / view.k);
     const ds = sel.pins.map((h) => { const q = pinXY(h); return Math.hypot(q[0] - w[0], q[1] - w[1]); });
     const i = ds.indexOf(Math.min(...ds));
     if (ds[i] <= reach) { view.drag = { kind: 'lead', s, id: sel.id, i }; return; }
   }
   const el = e.target.closest('[data-id]');
-  view.drag = el ? { kind: 'part', s, w, id: el.dataset.id } : { ...pan, hole };
+  view.drag = el ? { kind: 'part', s, w, id: el.dataset.id, again: el.dataset.id === view.selected } : { ...pan, hole };
 });
 
 svg.addEventListener('pointermove', (e) => {
@@ -339,7 +373,7 @@ svg.addEventListener('pointermove', (e) => {
     svg.classList.add('panning');
   } else if (d.kind === 'place') {
     // ลากจากรูหนึ่งไปอีกรู = วางทั้งสองขาในครั้งเดียว
-    if (!view.firstPin && hole && hole !== d.start && !store.occupant(d.start)) view.firstPin = d.start;
+    if (!PARTS[view.placeType].footprint && !view.firstPin && hole && hole !== d.start && !store.occupant(d.start)) view.firstPin = d.start;
     view.cursor = hole;
   } else if (d.kind === 'lead') {
     const p = store.part(d.id), pins = p.pins.map((h, i) => (i === d.i ? hole : h));
@@ -374,7 +408,7 @@ function endPointer(e, cancelled) {
     else view.onHint('ปล่อยนอกรู ลองแตะที่รูอีกครั้ง');
   } else if (d.kind === 'pan') {
     if (!d.moved) { view.selected = null; view.hole = d.hole === view.hole ? null : d.hole || null; view.onSelect(); }
-  } else if (!d.moved) select(d.id);
+  } else if (!d.moved) { if (d.again && d.kind === 'part' && 'on' in store.part(d.id).props) toggleSwitch(store.part(d.id)); else select(d.id); }
   else if (d.preview.error) view.onHint(d.preview.error);
   else store.change(() => { const p = store.part(d.id); if (d.preview.pos) p.pos = d.preview.pos; else p.pins = d.pins; });
   redraw();
