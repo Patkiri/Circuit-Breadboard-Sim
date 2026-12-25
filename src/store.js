@@ -1,6 +1,6 @@
 // ข้อมูลวงจร: เพิ่ม แก้ ย้อนกลับ บันทึก เปิดไฟล์
 const DEFAULT_BOARD = { size: 'full', split: false };
-const DEFAULT_PREFS = { labels: true, xray: false, hover: true, curve: 60 };
+const DEFAULT_PREFS = { labels: true, xray: false, hover: true, curve: 60, power: true, flow: true };
 const KEY = 'breadboard-sim';
 
 const EXAMPLES = [{
@@ -14,6 +14,20 @@ const EXAMPLES = [{
       { type: 'resistor', pins: ['h10', 'h15'], props: { ohm: 330 } },
       { type: 'led', pins: ['g15', 'g17'], props: { color: 'red' } },
       { type: 'wire', pins: ['j17', 'T-13'], props: { color: 'auto' } },
+    ],
+  },
+}, {
+  name: 'แบ่งแรงดันและวัดด้วยมิเตอร์',
+  note: 'ตัวต้านทาน 1 kΩ สองตัวแบ่ง 9 V ครึ่งหนึ่ง มิเตอร์วัดที่จุดกลาง',
+  data: {
+    board: DEFAULT_BOARD,
+    parts: [
+      { type: 'supply', pins: ['T+1', 'T-2'], props: { volt: 9, limit: 100 } },
+      { type: 'wire', pins: ['T+6', 'j10'], props: { color: 'auto' } },
+      { type: 'resistor', pins: ['h10', 'h15'], props: { ohm: 1000 } },
+      { type: 'resistor', pins: ['g15', 'g20'], props: { ohm: 1000 } },
+      { type: 'wire', pins: ['j20', 'T-16'], props: { color: 'auto' } },
+      { type: 'meter', pins: ['j15', 'T-11'], props: { mode: 'V' } },
     ],
   },
 }];
@@ -71,7 +85,7 @@ const store = {
   circuit: { board: { ...DEFAULT_BOARD }, parts: [] },
   prefs: { ...DEFAULT_PREFS },
   geo: makeBoard(DEFAULT_BOARD),
-  undoStack: [], redoStack: [], listeners: [], saveOk: true, firstRun: true,
+  undoStack: [], redoStack: [], listeners: [], saveOk: true, sim: null,
   get parts() { return this.circuit.parts; },
   part(id) { return this.parts.find((p) => p.id === id); },
   occupant(hole, exceptId) { return this.parts.find((p) => p.id !== exceptId && p.pins.includes(hole)); },
@@ -104,9 +118,13 @@ const store = {
   redo() { this.step(this.redoStack, this.undoStack); },
   refresh() {
     this.geo = makeBoard(this.circuit.board);
+    this.solve();
     this.save();
     this.listeners.forEach((f) => f());
   },
+  // คำนวณใหม่ทุกครั้งที่วงจรเปลี่ยน ปิดไฟหรือไม่มีแหล่งจ่าย = ไม่มีผล
+  solve() { this.sim = this.prefs.power && this.parts.some((p) => p.type === 'supply') ? simulate(this.geo, this.parts) : null; },
+  result(id) { return this.sim && this.sim.ok ? this.sim.parts.get(id) : undefined; },
   addPart(type, pins, props) {
     const part = { id: nextId(this.parts), type, name: nextName(this.parts, type), pins, props: cleanProps(type, props) };
     if (PARTS[type].bench) part.pos = benchPos(this.parts);
@@ -136,7 +154,6 @@ const store = {
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
       if (!s) return;
-      this.firstRun = false;
       const r = cleanCircuit(s.circuit);
       if (r) this.circuit = r.circuit;
       for (const k in DEFAULT_PREFS) if (s.prefs && typeof s.prefs[k] === typeof DEFAULT_PREFS[k]) this.prefs[k] = s.prefs[k];

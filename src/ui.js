@@ -52,6 +52,7 @@ function buildParts() {
 function thumb(type) {
   const d = PARTS[type], p = cleanProps(type);
   const art = type === 'wire' ? cable('M8 24Q42 -8 76 24', WIRE_COLORS.green[1], false)
+    : type === 'meter' ? '<rect x="18" y="0" width="48" height="36" rx="4" fill="#d9a522"/><rect x="23" y="5" width="38" height="12" fill="#c9d6c2"/><circle cx="33" cy="26" r="5" fill="#d3302f"/><circle cx="51" cy="26" r="5" fill="#111"/>'
     : d.bench ? '<rect x="18" y="0" width="48" height="36" rx="4" fill="#3a4246"/><rect x="23" y="5" width="38" height="12" fill="#10201a"/><circle cx="33" cy="26" r="5" fill="#d3302f"/><circle cx="51" cy="26" r="5" fill="#111" stroke="#888"/>'
       : `<g transform="translate(2 18)">${d.draw(80, p)}</g>`;
   return `<svg viewBox="0 -4 84 44" aria-hidden="true">${art}</svg>`;
@@ -62,7 +63,7 @@ function fieldEditor(type, props, set) {
   return PARTS[type].fields.map((f) => {
     const v = props[f.key];
     if (f.kind === 'select') return el('label', { className: 'field' }, el('span', {}, f.label),
-      el('select', { onchange: (e) => set(f.key, e.target.value) }, f.options.map((o) => el('option', { value: o[0], selected: o[0] === v }, o[1]))));
+      el('select', { onchange: (e) => set(f.key, f.options[e.target.selectedIndex][0]) }, f.options.map((o) => el('option', { value: o[0], selected: o[0] === v }, o[1]))));
     if (f.kind === 'swatch') return el('div', { className: 'field' }, el('span', {}, f.label),
       el('div', { className: 'row' }, f.options.map((o) => el('button', { ...pressed(o[0] === v), onclick: () => set(f.key, o[0]) },
         o[2] ? el('i', { className: 'sw', style: 'background:' + o[2] }) : null, o[1]))));
@@ -90,6 +91,18 @@ function bandNote(ohm) {
 const table = (rows) => el('table', {}, el('tbody', {}, rows.map((r) => el('tr', {}, el('td', {}, r[0]), el('td', {}, r[1])))));
 const holeName = (h) => store.geo.holes.get(h).name;
 
+function resultBox(p) {
+  const r = store.result(p.id), d = PARTS[p.type];
+  if (!r) return el('p', { className: 'note' }, !store.prefs.power ? 'ปิดไฟอยู่ กดปุ่มเปิดไฟด้านบนเพื่อดูแรงดันและกระแส' : store.sim ? 'คำนวณวงจรนี้ไม่สำเร็จ' : 'ใส่แหล่งจ่ายก่อน แล้วจะเห็นแรงดันและกระแส');
+  if (d.conductor) return table([['กระแสในสาย', fmtUnit(Math.abs(r.i), 'A')]]);
+  return el('div', { className: 'result' },
+    el('div', { className: 'nums' }, [['แรงดัน', r.v, 'V'], ['กระแส', r.i, 'A'], ['กำลัง', Math.abs(r.v * r.i), 'W']].map(([n, v, u]) => el('span', {}, el('small', {}, n), el('b', {}, fmtUnit(v, u))))),
+    d.explain ? el('p', {}, d.explain(p.props, r)) : null);
+}
+function voltText(h) {
+  const v = store.sim ? store.sim.volt(h) : null;
+  return v === null ? null : fmtUnit(v, 'V');
+}
 function infoPanel() {
   if (view.mode === 'place') {
     const t = view.placeType, d = PARTS[t];
@@ -100,7 +113,7 @@ function infoPanel() {
   const p = store.part(view.selected);
   if (p) {
     const d = PARTS[p.type];
-    return [el('h2', {}, `${p.name} ${d.name}`),
+    return [el('h2', {}, `${p.name} ${d.name}`), resultBox(p),
       fieldEditor(p.type, p.props, (k, v) => { lastProps[p.type] = { ...p.props, [k]: v }; store.change(() => { store.part(p.id).props[k] = v; }); }),
       table(p.pins.map((h, i) => [/^\d/.test(d.pins[i]) ? 'ขา ' + d.pins[i] : d.pins[i], holeName(h)])),
       el('div', { className: 'row' },
@@ -113,7 +126,7 @@ function infoPanel() {
     const g = store.geo, nets = makeNets(g, store.parts), h = g.holes.get(view.hole), others = nets.strips(nets.of(h.id)).filter((s) => s !== h.strip);
     const on = store.parts.flatMap((q) => q.pins.map((x, i) => [q, x, i])).filter(([, x]) => nets.of(x) === nets.of(h.id));
     return [el('h2', {}, 'รู ' + h.name),
-      table([['อยู่ใน', stripName(h.strip)], ['ต่อผ่านสายไปถึง', others.length ? others.map(stripName).join(', ') : 'ยังไม่มี'],
+      table([['แรงดัน', voltText(h.id) ? `${voltText(h.id)} เทียบขั้ว − ของ ${store.parts.find((q) => q.type === 'supply').name}` : !store.prefs.power ? 'ปิดไฟอยู่' : 'ยังไม่ต่อกับแหล่งจ่าย'], ['อยู่ใน', stripName(h.strip)], ['ต่อผ่านสายไปถึง', others.length ? others.map(stripName).join(', ') : 'ยังไม่มี'],
         ['เสียบอยู่', on.length ? on.map(([q, x, i]) => `${q.name} ${/^\d|ปลาย/.test(PARTS[q.type].pins[i]) ? '' : PARTS[q.type].pins[i] + ' '}ที่ ${holeName(x)}`).join(', ') : 'ยังไม่มี']]),
       el('p', { className: 'note' }, 'แถบเหลืองบนแผ่นคือทุกรูที่ไฟถึงกันกับรูนี้')];
   }
@@ -123,7 +136,7 @@ function infoPanel() {
 // ---------- แผงตรวจ ----------
 function checkPanel(issues) {
   return [el('h2', {}, 'ตรวจการต่อ'),
-    el('p', { className: 'note' }, 'รุ่นนี้ตรวจจากตำแหน่งที่เสียบเท่านั้น ยังไม่คำนวณแรงดันและกระแส'),
+    el('p', { className: 'note' }, store.prefs.power ? 'ตรวจทั้งตำแหน่งที่เสียบและค่าที่คำนวณได้' : 'ปิดไฟอยู่ จึงตรวจเฉพาะตำแหน่งที่เสียบ'),
     !store.parts.length ? el('p', {}, 'ยังไม่มีอุปกรณ์บนแผ่น') : !issues.length ? el('p', {}, 'ไม่พบจุดที่น่าสงสัยจากกฎที่ตรวจได้ตอนนี้') : null,
     issues.map((i) => el('button', { className: 'issue ' + i.level, onclick: () => { if (i.id) { stopPlace(); view.selected = i.id; view.hole = null; centerOn(store.part(i.id)); drawUI(); } } }, el('b', {}, i.text), i.why))];
 }
@@ -171,8 +184,10 @@ function saveFile() {
 function helpPanel() {
   const li = (...x) => x.map((t) => el('li', {}, t));
   return [el('h2', {}, 'เริ่มต่อวงจร'),
-    el('ol', {}, li('เลือกอุปกรณ์จากแผงอุปกรณ์', 'แตะรูแรก แล้วแตะรูที่สอง หรือลากจากรูหนึ่งไปอีกรู', 'แตะอุปกรณ์บนแผ่นเพื่อแก้ค่า สลับขา หรือลบ', 'เปิดแผงตรวจ ดูว่ามีจุดไหนต่อผิดหรือยังลอยอยู่')),
+    el('ol', {}, li('เลือกอุปกรณ์จากแผงอุปกรณ์', 'แตะรูแรก แล้วแตะรูที่สอง หรือลากจากรูหนึ่งไปอีกรู', 'แตะอุปกรณ์บนแผ่นเพื่อแก้ค่า สลับขา หรือลบ', 'เปิดแผงตรวจ ดูว่ามีจุดไหนต่อผิดหรือยังลอยอยู่', 'แตะอุปกรณ์หรือรูเพื่อดูแรงดันและกระแส หรือใช้มัลติมิเตอร์วัดเหมือนของจริง')),
     el('div', { className: 'row' }, el('button', { className: 'main', onclick: () => loadText(JSON.stringify(EXAMPLES[0].data)) }, 'เปิดวงจรตัวอย่าง')),
+    el('h3', {}, 'อ่านผล'),
+    el('ul', {}, li('จุดที่วิ่งคือทิศกระแสจาก + ไป − ยิ่งวิ่งเร็วกระแสยิ่งมาก', 'ตัวเลขในซิมเป็นค่าคาดหมาย ของจริงต่างได้ตามความคลาดเคลื่อนของอุปกรณ์ ใบงานที่ให้วัดจริงต้องจดค่าที่วัดเอง')),
     el('h3', {}, 'ข้างในเบรดบอร์ดต่อกันอย่างไร'),
     el('ul', {}, li('รู a–e ในเลขแถวเดียวกันต่อถึงกัน และ f–j ต่อถึงกันอีกชุด', 'ร่องกลางแยกสองฝั่งออกจากกัน', 'ราง + และ − ต่อถึงกันตามแนวยาว บางแผ่นขาดตรงกลาง ปรับได้ในตั้งค่า')),
     el('div', { className: 'row' }, el('button', { ...pressed(store.prefs.xray), onclick: () => setPref('xray', !store.prefs.xray) }, 'ส่องแถบโลหะข้างใน')),
@@ -196,10 +211,11 @@ function settingsPanel() {
     el('h3', {}, 'การแสดงผล'),
     check('ชื่อและค่าอุปกรณ์', 'เช่น R1 470 Ω', store.prefs.labels, (v) => setPref('labels', v)),
     check('ส่องแถบโลหะข้างใน', 'เห็นว่ารูไหนต่อถึงกันทั้งแผ่น', store.prefs.xray, (v) => setPref('xray', v)),
+    check('จุดวิ่งแสดงกระแส', 'วิ่งจาก + ไป − ตามทิศกระแสจริงในวงจร', store.prefs.flow, (v) => setPref('flow', v)),
     check('ไฮไลต์จุดต่อเมื่อชี้เมาส์', 'บนมือถือให้แตะรูแทน', store.prefs.hover, (v) => setPref('hover', v)),
     el('label', { className: 'field', style: 'margin-top:8px' }, el('span', {}, 'ความโค้งของสาย'),
       el('input', { type: 'range', min: 0, max: 100, step: 10, value: store.prefs.curve, oninput: (e) => { store.prefs.curve = Number(e.target.value); redraw(); }, onchange: (e) => setPref('curve', Number(e.target.value)) })),
-    el('button', { onclick: () => { Object.assign(store.prefs, DEFAULT_PREFS); store.save(); setBoard(DEFAULT_BOARD); redraw(); } }, 'คืนค่าเริ่มต้น')];
+    el('button', { onclick: () => { Object.assign(store.prefs, DEFAULT_PREFS); store.solve(); store.save(); setBoard(DEFAULT_BOARD); redraw(); } }, 'คืนค่าเริ่มต้น')];
 }
 
 // ---------- แถบคำแนะนำ ----------
@@ -212,7 +228,8 @@ function hintText() {
   }
   const p = store.part(view.selected);
   if (p) return `เลือก ${p.name} อยู่ ลากเพื่อย้าย หรือลากวงกลมที่ปลายขา`;
-  if (view.hole) return `${holeName(view.hole)} ต่อถึงทุกรูที่มีแถบเหลือง`;
+  if (view.hole) return `${holeName(view.hole)} ${voltText(view.hole) ? 'แรงดัน ' + voltText(view.hole) + ' ' : ''}ต่อถึงทุกรูที่มีแถบเหลือง`;
+  if (view.hover && store.parts.length) return `${holeName(view.hover)}${voltText(view.hover) ? ' แรงดัน ' + voltText(view.hover) : ''}`;
   return store.parts.length ? 'แตะอุปกรณ์เพื่อแก้ หรือแตะรูเพื่อดูว่าต่อถึงไหน' : 'เลือกอุปกรณ์แล้วแตะสองรูบนแผ่นเพื่อวาง';
 }
 let hintTimer = 0;
@@ -239,7 +256,8 @@ function drawHint() {
 
 // ---------- รวม ----------
 function drawUI() {
-  const issues = checkCircuit(store.geo, store.parts), count = issues.filter((i) => i.level !== 'info').length;
+  const order = { error: 0, warn: 1, info: 2 };
+  const issues = [...checkCircuit(store.geo, store.parts), ...(store.sim ? checkRatings(store.parts, store.sim) : [])].sort((a, b) => order[a.level] - order[b.level]), count = issues.filter((i) => i.level !== 'info').length;
   // บนคอมแผงอุปกรณ์อยู่ซ้ายตลอด แท็บอุปกรณ์มีเฉพาะมือถือ
   if (!phone.matches && ui.tab === 'parts') ui.tab = 'help';
   const cl = document.body.classList;
@@ -259,12 +277,16 @@ function drawUI() {
   $('body').scrollTop = keep;
   document.querySelectorAll('.part').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === view.placeType)));
   $('btn-parts').setAttribute('aria-pressed', String(ui.partsOpen));
+  $('btn-power').textContent = store.prefs.power ? 'ไฟเปิดอยู่' : 'ไฟปิดอยู่';
+  $('btn-power').setAttribute('aria-pressed', String(store.prefs.power));
   $('btn-undo').disabled = !store.undoStack.length;
   $('btn-redo').disabled = !store.redoStack.length;
   drawHint();
 }
 
 view.onHint = warn;
+view.onHover = () => { if (view.mode === 'select' && !view.selected && !view.hole) drawHint(); };
+$('btn-power').onclick = () => { store.prefs.power = !store.prefs.power; store.solve(); setPref('power', store.prefs.power); };
 view.onSelect = () => {
   ui.hint = null;
   // เลือกของบนแผ่น = อยากดูข้อมูลของมัน แต่ไม่เปิดแผงที่ผู้ใช้ปิดไว้
@@ -295,6 +317,7 @@ addEventListener('keydown', (e) => {
 });
 
 store.restore();
+store.solve();
 buildParts();
 drawUI();
 fit(!phone.matches);

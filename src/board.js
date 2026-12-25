@@ -101,6 +101,11 @@ function checkCircuit(board, parts) {
       if (pinsInNet.get(nets.of(h)) === 1)
         add('info', `${p.name} ขา ${def.pins[i]} ยังไม่ต่อกับอุปกรณ์อื่น`, `เสียบอยู่ที่ ${board.holes.get(h).name} แต่ยังไม่ครบวงจร`, p.id);
     });
+    if (p.type === 'meter' && p.props.mode === 'A') for (const s of supplies) {
+      const [sp, sn] = s.pins.map(nets.of);
+      if ((a === sp && b === sn) || (a === sn && b === sp))
+        add('error', `${p.name} โหมดกระแสคร่อม ${s.name}`, 'โหมดกระแสมีความต้านทานต่ำมาก จึงเหมือนลัดวงจร ของจริงฟิวส์ขาด ให้แทรกอนุกรมในวงจรแทน', p.id);
+    }
     if (p.type === 'led') for (const s of supplies) {
       const [sp, sn] = s.pins.map(nets.of);
       if ((a === sp && b === sn) || (a === sn && b === sp))

@@ -3,7 +3,7 @@ const view = {
   tx: 0, ty: 0, k: 1,
   mode: 'select', placeType: null, placeProps: {}, firstPin: null,
   selected: null, hole: null, hover: null, cursor: null, drag: null,
-  onSelect() {}, onHint() {},
+  onSelect() {}, onHint() {}, onHover() {},
 };
 const svg = document.getElementById('svg');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -14,6 +14,7 @@ svg.innerHTML = `
 <defs>
   <linearGradient id="abs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8f7f2"/><stop offset="1" stop-color="#e8e7e0"/></linearGradient>
   <linearGradient id="case" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5358"/><stop offset="1" stop-color="#2d3438"/></linearGradient>
+  ${Object.entries(LED_COLORS).map(([k, c]) => `<radialGradient id="glow-${k}"><stop offset=".25" stop-color="${c[1]}" stop-opacity=".95"/><stop offset="1" stop-color="${c[1]}" stop-opacity="0"/></radialGradient>`).join('')}
   <pattern id="mat" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="1.2"/></pattern>
 </defs>
 <g id="world"><rect x="-6000" y="-6000" width="12000" height="12000" fill="url(#mat)"/>
@@ -69,24 +70,41 @@ const cable = (d, color, sel, w = 7) => (sel ? `<path d="${d}" fill="none" strok
 const tip = ([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#aab1b6" stroke="#23282b"/>`;
 
 function drawPart(p, pts, ghost) {
-  const def = PARTS[p.type], sel = !ghost && p.id === view.selected;
+  const def = PARTS[p.type], sel = !ghost && p.id === view.selected, r = ghost ? undefined : store.result(p.id);
   if (p.type === 'wire') return cable(wirePath(pts[0], pts[1]), wireColor(p), sel) + pts.map(tip).join('');
-  if (def.bench) return pts.map((q, i) => cable(benchPath(p, i, q), i ? '#2b2d30' : '#d3302f', sel) + tip(q)).join('') + drawSupply(p, sel);
+  if (def.bench) return pts.map((q, i) => cable(benchPath(p, i, q), i ? '#2b2d30' : '#d3302f', sel) + tip(q)).join('') + drawBench(p, sel, r);
   const [a, b] = pts, len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
   const glow = sel ? `<path d="M0 0H${len}" stroke="#ffd34d" stroke-width="28" stroke-linecap="round" opacity=".75"/>` : '';
-  return `<g transform="translate(${a[0]} ${a[1]}) rotate(${ang})">${glow}${def.draw(len, p.props)}</g>` + pts.map(tip).join('');
+  return `<g transform="translate(${a[0]} ${a[1]}) rotate(${ang})">${glow}${def.draw(len, p.props, r)}</g>` + pts.map(tip).join('');
 }
-function drawSupply(p, sel) {
-  const [x, y] = p.pos;
+// จุดวิ่งตามทิศกระแส (จาก + ไป −) ยิ่งกระแสมากยิ่งวิ่งเร็ว
+function flow(d, i) {
+  if (Math.abs(i) < 1e-6) return '';
+  const t = Math.min(4, Math.max(0.25, 0.9 * Math.pow(Math.abs(i) / 0.01, -0.45)));
+  return `<path d="${d}" class="flow" style="animation-duration:${t.toFixed(2)}s;animation-direction:${i > 0 ? 'normal' : 'reverse'}"/>`;
+}
+function drawFlow(p, pts) {
+  const r = store.result(p.id);
+  if (!r) return '';
+  if (PARTS[p.type].bench) {
+    // แหล่งจ่าย: กระแสออกจากขั้ว + กลับเข้าขั้ว − ส่วนมิเตอร์กลับกัน
+    const out = p.type === 'supply' ? r.i : -r.i;
+    return flow(benchPath(p, 0, pts[0]), out) + flow(benchPath(p, 1, pts[1]), -out);
+  }
+  return flow(p.type === 'wire' ? wirePath(pts[0], pts[1]) : `M${pts[0]}L${pts[1]}`, r.i);
+}
+function drawBench(p, sel, r) {
+  const [x, y] = p.pos, [big, small] = PARTS[p.type].screen(p.props, r), meter = p.type === 'meter';
+  const shell = meter ? '#d9a522' : 'url(#case)', ink = meter ? '#241c05' : '#dfe5e6', lcd = meter ? '#c9d6c2' : '#10201a', seg = meter ? '#1c2a1d' : '#7df0b0';
   return `<g transform="translate(${x} ${y})">
     <rect x="3" y="6" width="150" height="104" rx="8" fill="#000" opacity=".25"/>
-    <rect width="150" height="104" rx="8" fill="url(#case)" stroke="${sel ? '#ffd34d' : '#1a1e20'}" stroke-width="${sel ? 4 : 1}"/>
-    <rect x="10" y="10" width="130" height="40" rx="4" fill="#10201a"/>
-    <text x="20" y="38" font-size="22" fill="#7df0b0" font-weight="600">${esc(p.props.volt)} V</text>
-    <text x="133" y="37" font-size="12" fill="#7df0b0" text-anchor="end">${esc(p.props.limit)} mA</text>
-    <text x="10" y="66" font-size="12" fill="#dfe5e6">${esc(p.name)}</text>
+    <rect width="150" height="104" rx="8" fill="${shell}" stroke="${sel ? '#ffd34d' : '#1a1e20'}" stroke-width="${sel ? 4 : 1}"/>
+    <rect x="10" y="10" width="130" height="40" rx="4" fill="${lcd}"/>
+    <text x="18" y="31" font-size="21" fill="${seg}" font-weight="600">${esc(big)}</text>
+    <text x="18" y="45" font-size="12" fill="${seg}">${esc(small)}</text>
+    <text x="10" y="67" font-size="13" fill="${ink}">${esc(p.name)}</text>
     <circle cx="44" cy="82" r="10" fill="#d3302f" stroke="#000"/><circle cx="92" cy="82" r="10" fill="#17191a" stroke="#777"/>
-    <text x="64" y="88" font-size="18" fill="#fff" text-anchor="middle">+</text><text x="112" y="88" font-size="18" fill="#fff" text-anchor="middle">−</text></g>`;
+    ${meter ? '' : '<text x="64" y="88" font-size="18" fill="#fff" text-anchor="middle">+</text><text x="112" y="88" font-size="18" fill="#fff" text-anchor="middle">−</text>'}</g>`;
 }
 function drawLabel(p, pts) {
   const def = PARTS[p.type];
@@ -122,7 +140,7 @@ function render() {
 
   const d = view.drag && view.drag.preview;
   const order = (p) => (PARTS[p.type].bench ? 2 : p.type === 'wire' ? 1 : 0);
-  let html = '', labels = '';
+  let html = '', labels = '', flows = '';
   for (const p of [...store.parts].sort((a, b) => order(a) - order(b))) {
     const moving = d && d.id === p.id;
     const q = moving && d.pos ? { ...p, pos: d.pos } : p;
@@ -132,8 +150,9 @@ function render() {
       : `<path d="${p.type === 'wire' ? wirePath(pts[0], pts[1]) : `M${pts[0]}L${pts[1]}`}" class="hit${p.type === 'wire' ? '' : ' fat'}"/>`;
     html += `<g data-id="${p.id}" opacity="${moving && d.error ? 0.45 : 1}">${drawPart(q, pts)}${hit}</g>`;
     labels += drawLabel(q, pts);
+    if (store.prefs.flow && !moving) flows += drawFlow(q, pts);
   }
-  L.parts.innerHTML = html + `<g pointer-events="none">${labels}</g>`;
+  L.parts.innerHTML = html + `<g pointer-events="none">${flows}${labels}</g>`;
 
   let topHtml = '';
   const sel = store.part(view.selected);
@@ -298,7 +317,7 @@ svg.addEventListener('pointermove', (e) => {
   }
   const near = holeAt(w), hole = near ? near.id : null;
   if (!d) {
-    if (e.pointerType === 'mouse' && hole !== view.hover) { view.hover = hole; redraw(); }
+    if (e.pointerType === 'mouse' && hole !== view.hover) { view.hover = hole; view.onHover(); redraw(); }
     if (view.mode === 'place' && e.pointerType === 'mouse' && hole !== view.cursor) { view.cursor = hole; redraw(); }
     return;
   }
@@ -351,6 +370,6 @@ function endPointer(e, cancelled) {
 }
 svg.addEventListener('pointerup', (e) => endPointer(e, false));
 svg.addEventListener('pointercancel', (e) => endPointer(e, true));
-svg.addEventListener('pointerleave', () => { if (!view.drag) { view.hover = null; view.cursor = null; redraw(); } });
+svg.addEventListener('pointerleave', () => { if (!view.drag) { view.hover = null; view.cursor = null; view.onHover(); redraw(); } });
 svg.addEventListener('contextmenu', (e) => e.preventDefault());
 svg.addEventListener('wheel', (e) => { e.preventDefault(); const s = local(e); zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), s[0], s[1]); }, { passive: false });
