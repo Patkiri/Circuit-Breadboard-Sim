@@ -201,7 +201,7 @@ function buildSim(board, parts, prev) {
         if (u.state === 'OFF' || u.state === 'BAD') continue;
         u.source = ampOut(u) >= 0;
         const G = G_OPAMP, [terms, k] = u.state === 'HI' ? [[[u.vp, 1]], -u.k.hi] : u.state === 'LO' ? [[[u.vn, 1]], u.k.lo]
-          : [[[u.vp, 0.5], [u.vn, 0.5], [u.ip, OPAMP_GAIN], [u.im, -OPAMP_GAIN]], 0];
+          : [[[u.vn, 1], [u.ip, OPAMP_GAIN], [u.im, -OPAMP_GAIN]], 0];
         const out = [[u.o, G], ...terms.map(([m, c]) => [m, -G * c])];
         row(u.o, out, -G * k * scale);
         row(u.source ? u.vp : u.vn, out.map(([m, c]) => [m, -c]), G * k * scale);
@@ -236,7 +236,8 @@ function buildSim(board, parts, prev) {
   }
   const supplyI = (s) => (s.state === 'CV' ? G_SUPPLY * (s.p.props.volt - V[s.a] + V[s.b]) : s.state === 'CC' ? s.p.props.limit / 1000 : 0);
   const regI = (r) => (r.state === 'REG' ? G_REG * (r.set - V[r.o] + V[r.g]) : r.state === 'DROP' ? G_REG * (V[r.i] - REG_DROP - V[r.o]) : r.state === 'LIM' ? REG_LIMIT : 0);
-  const ampLin = (u) => (V[u.vp] - V[u.vn]) / 2 + OPAMP_GAIN * (V[u.ip] - V[u.im]);
+  // อ้างอิงจาก V− เพื่อให้ตัวที่ไม่ได้ใช้ (ขาเข้าลอย ผลต่าง = 0) นิ่งที่ฝั่งล่าง ไม่ค้างช่วงขยายซึ่งไวต่อเศษปัดทศนิยม
+  const ampLin = (u) => OPAMP_GAIN * (V[u.ip] - V[u.im]);
   const ampOut = (u) => (u.state === 'OFF' || u.state === 'BAD' ? 0 : G_OPAMP * ((u.state === 'HI' ? V[u.vp] - u.k.hi : u.state === 'LO' ? V[u.vn] + u.k.lo : V[u.vn] + ampLin(u)) - V[u.o]));
 
   // อุปกรณ์ที่เปลี่ยนสภาพเป็นขั้น คืนสภาพถัดไป ถ้าเท่าเดิมแปลว่าสอดคล้องกับผลแล้ว

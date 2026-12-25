@@ -61,7 +61,7 @@ textarea{height:80px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
   body.m-parts #parts,body.m-side #body{display:block!important}
   body.m-parts #parts{display:grid!important;grid-template-columns:1fr 1fr;gap:0 10px;align-content:start}
   #hint{flex-wrap:wrap;padding:6px 10px;gap:6px}#hint p{flex:1 1 100%;font-size:14px}#hint-actions{flex:1}#zoom{margin-left:auto}
-  #hint button,.row button{min-height:42px}
+  #hint button,.row button{min-height:42px}#hint button{padding:4px 10px}
   #tabs{flex-direction:row;border:0;border-top:1px solid var(--line);padding:2px}#tabs button{flex:1;min-height:50px;padding:3px 0}#tabs .phone{display:flex}
   input,select,textarea{font-size:16px!important}
 }
@@ -71,5 +71,9 @@ ol.steps{list-style:none;padding:0;margin:14px 0 0;border-top:1px solid var(--li
 .care{color:var(--warn)}
 .result{margin:0 0 14px;padding:10px 12px;border-radius:8px;background:var(--sunk)}.result p{margin:8px 0 0}.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.nums small{display:block;color:var(--soft);font-size:13px}.nums b{white-space:nowrap}
 .flow{fill:none;stroke:#ffe45c;stroke-width:4.6;stroke-linecap:round;stroke-dasharray:0 16}
+#z-fit svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#btn-schem{margin-right:6px;white-space:nowrap}
+.net{fill:none;stroke:#1d2829;stroke-width:2.4;stroke-linecap:round}.net.plus{stroke:#c22f28}
+.sym{fill:none;stroke:#1d2829;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.sym .solid{fill:#1d2829}.sym .body{fill:#fbfbf8}.sym text{fill:#1d2829;stroke:none;font-size:14px}.sym .txt text{paint-order:stroke;stroke:#fbfbf8;stroke-width:4px}
+.volt{font-size:14px;font-weight:600;fill:#1f5fbf;paint-order:stroke;stroke:#fbfbf8;stroke-width:4px}
 .hit{fill:none;stroke:#000;stroke-opacity:0;stroke-width:16;stroke-linecap:round;pointer-events:stroke;cursor:pointer}.hit.fat{stroke-width:26}.hit.box{fill:#000;fill-opacity:0;pointer-events:all}
 .lb{font-weight:600;fill:#1d2829}

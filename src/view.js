@@ -2,6 +2,7 @@
 const view = {
   tx: 0, ty: 0, k: 1,
   mode: 'select', placeType: null, placeProps: {}, firstPin: null,
+  schem: false, other: null, // กำลังดูผัง และมุมมองที่เก็บไว้ของอีกฝั่ง
   guide: null, // { shown: Set ของ id ที่ต่อแล้ว, now: id ขั้นนี้, live: เปิดไฟแล้วหรือยัง }
   selected: null, hole: null, hover: null, cursor: null, drag: null,
   onSelect() {}, onHint() {}, onHover() {},
@@ -21,8 +22,8 @@ svg.innerHTML = `
   <pattern id="mat" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="1.2"/></pattern>
 </defs>
 <g id="world"><rect x="-6000" y="-6000" width="12000" height="12000" fill="url(#mat)"/>
-<g id="l-board"></g><g id="l-xray"></g><g id="l-net"></g><g id="l-parts"></g><g id="l-top"></g></g>`;
-const L = Object.fromEntries(['world', 'l-board', 'l-xray', 'l-net', 'l-parts', 'l-top'].map((i) => [i.replace('l-', ''), document.getElementById(i)]));
+<g id="l-board"></g><g id="l-xray"></g><g id="l-net"></g><g id="l-parts"></g><g id="l-top"></g><g id="l-schem"></g></g>`;
+const L = Object.fromEntries(['world', 'l-board', 'l-xray', 'l-net', 'l-parts', 'l-top', 'l-schem'].map((i) => [i.replace('l-', ''), document.getElementById(i)]));
 
 // ---------- วาด ----------
 let boardKey = '';
@@ -84,12 +85,12 @@ function drawPart(p, pts, ghost) {
 }
 // จุดวิ่งตามทิศกระแส (จาก + ไป −) ยิ่งกระแสมากยิ่งวิ่งเร็ว
 function flow(d, i) {
-  return Math.abs(i) < 1e-6 ? '' : `<path d="${d}" class="flow" data-i="${i}"/>`;
+  return Math.abs(i) < 5e-6 ? '' : `<path d="${d}" class="flow" data-i="${i}"/>`;
 }
 // เลื่อนจุดด้วยตัวนับกลาง เพื่อให้วิ่งต่อเนื่องแม้ภาพถูกวาดใหม่ระหว่างเดินเวลา
 const phases = new Map();
 function moveFlow(dt) {
-  for (const n of L.parts.querySelectorAll('.flow')) {
+  for (const n of L.world.querySelectorAll('.flow')) {
     const key = n.dataset.key, i = Number(n.dataset.i), v = 16 / Math.min(4, Math.max(0.25, 0.9 * Math.pow(Math.abs(i) / 0.01, -0.45)));
     const x = ((phases.get(key) || 0) - Math.sign(i) * v * dt) % 16;
     phases.set(key, x);
@@ -149,6 +150,14 @@ function render() {
   if (view.hole && !g.holes.has(view.hole)) view.hole = null;
   if (view.hover && !g.holes.has(view.hover)) view.hover = null;
 
+  for (const k of ['board', 'xray', 'net', 'parts', 'top']) L[k].style.display = view.schem ? 'none' : '';
+  L.schem.style.display = view.schem ? '' : 'none';
+  if (view.schem) {
+    L.parts.innerHTML = '';
+    L.schem.innerHTML = drawSchem(layoutSchem(g, store.parts), shownResult, (p) => view.guide && !view.guide.shown.has(p.id));
+    return;
+  }
+  L.schem.innerHTML = '';
   L.xray.innerHTML = store.prefs.xray ? [...g.strips.values()].map((hs) => {
     const a = hs[0], b = hs.at(-1);
     return `<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="${/^[TB]\+/.test(a.id) ? '#d3302f' : /^[TB]-/.test(a.id) ? '#2467c9' : '#c08a2c'}" stroke-width="13" stroke-linecap="round" opacity=".42"/>`;
@@ -234,9 +243,10 @@ function fit(whole = true) {
     x0 = Math.min(x0, p.pos[0]); x1 = Math.max(x1, p.pos[0] + 150);
     y0 = Math.min(y0, p.pos[1]); y1 = Math.max(y1, p.pos[1] + 110);
   }
+  if (view.schem) { [x0, y0, x1, y1] = layoutSchem(store.geo, store.parts).box; whole = true; }
   const m = 14, ky = (r.height - 2 * m) / (y1 - y0), kx = (r.width - 2 * m) / (x1 - x0);
   // จอแคบ: เปิดมาให้รูใหญ่พอแตะได้ก่อน กดพอดีจอถ้าอยากเห็นทั้งแผ่น
-  view.k = whole ? Math.min(kx, ky) : Math.min(ky, 1.2);
+  view.k = whole ? Math.min(kx, ky, view.schem ? 1.6 : 9) : Math.min(ky, 1.2);
   view.tx = whole ? (r.width - (x0 + x1) * view.k) / 2 : m - x0 * view.k;
   view.ty = (r.height - (y0 + y1) * view.k) / 2;
   redraw();
@@ -255,7 +265,17 @@ function showBench(p) {
   const r = svg.getBoundingClientRect(), x = p.pos[0] * view.k + view.tx, y = p.pos[1] * view.k + view.ty;
   if (x < 0 || y < 0 || x + 150 * view.k > r.width || y + 110 * view.k > r.height) fit(r.width > r.height);
 }
+// สลับแผ่นกับผัง แต่ละฝั่งจำตำแหน่งซูมของตัวเอง
+function setSchem(on) {
+  if (view.schem === on) return;
+  const keep = { tx: view.tx, ty: view.ty, k: view.k };
+  view.schem = on;
+  view.hover = null;
+  if (on) { view.other = keep; fit(); } else Object.assign(view, view.other);
+  view.onSelect();
+}
 function centerOn(p) {
+  if (view.schem) return redraw();
   const r = svg.getBoundingClientRect(), pts = p.pins.map(pinXY);
   const x = pts.reduce((s, q) => s + q[0], 0) / pts.length, y = pts.reduce((s, q) => s + q[1], 0) / pts.length;
   const sx = x * view.k + view.tx, sy = y * view.k + view.ty;
@@ -265,6 +285,7 @@ function centerOn(p) {
 
 // ---------- คำสั่ง ----------
 function startPlace(type, props) {
+  setSchem(false);
   Object.assign(view, { mode: 'place', placeType: type, placeProps: props || {}, firstPin: null, selected: null, hole: null, cursor: null });
   svg.classList.add('placing');
   view.onSelect();
@@ -331,6 +352,11 @@ svg.addEventListener('pointerdown', (e) => {
   if (pointers.size > 2 || pinch) return;
   const pan = { kind: 'pan', s, tx: view.tx, ty: view.ty };
   if (e.button === 1 || e.button === 2) { view.drag = pan; return; }
+  if (view.schem) {
+    const part = e.target.closest('[data-id]'), net = e.target.closest('[data-net]');
+    view.drag = { ...pan, pick: part && part.dataset.id, hole: net && net.dataset.net };
+    return;
+  }
   const near = holeAt(w), hole = near && near.id;
   if (view.mode === 'place') {
     view.drag = hole ? { kind: 'place', s, start: hole, had: view.firstPin } : pan;
@@ -360,7 +386,7 @@ svg.addEventListener('pointermove', (e) => {
     pinch = n;
     return;
   }
-  const near = holeAt(w), hole = near ? near.id : null;
+  const near = view.schem ? null : holeAt(w), hole = near ? near.id : null;
   if (!d) {
     if (e.pointerType === 'mouse' && hole !== view.hover) { view.hover = hole; view.onHover(); redraw(); }
     if (view.mode === 'place' && e.pointerType === 'mouse' && hole !== view.cursor) { view.cursor = hole; redraw(); }
@@ -407,7 +433,9 @@ function endPointer(e, cancelled) {
     if (hole) tapHole(hole);
     else view.onHint('ปล่อยนอกรู ลองแตะที่รูอีกครั้ง');
   } else if (d.kind === 'pan') {
-    if (!d.moved) { view.selected = null; view.hole = d.hole === view.hole ? null : d.hole || null; view.onSelect(); }
+    const p = !d.moved && d.pick && store.part(d.pick);
+    if (p) { if (p.id === view.selected && 'on' in p.props) toggleSwitch(p); else select(p.id); }
+    else if (!d.moved) { view.selected = null; view.hole = d.hole === view.hole ? null : d.hole || null; view.onSelect(); }
   } else if (!d.moved) { if (d.again && d.kind === 'part' && 'on' in store.part(d.id).props) toggleSwitch(store.part(d.id)); else select(d.id); }
   else if (d.preview.error) view.onHint(d.preview.error);
   else store.change(() => { const p = store.part(d.id); if (d.preview.pos) p.pos = d.preview.pos; else p.pins = d.pins; });

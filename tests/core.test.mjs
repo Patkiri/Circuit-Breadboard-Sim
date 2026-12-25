@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const src = ['board', 'parts', 'sim', 'guide', 'live', 'store'].map((f) => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n');
-const { makeBoard, makeNets, checkCircuit, cleanCircuit, resistorBands, nearestE24, EXAMPLES, simulate, checkRatings, makeGuide, buildSim, footprintPins, flipPins, slowFactor, PARTS } =
-  new Function(src + ';return {makeBoard,makeNets,checkCircuit,cleanCircuit,resistorBands,nearestE24,EXAMPLES,simulate,checkRatings,makeGuide,buildSim,footprintPins,flipPins,slowFactor,PARTS}')();
+const src = ['board', 'parts', 'sim', 'guide', 'live', 'store', 'schem'].map((f) => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n');
+const { makeBoard, makeNets, checkCircuit, cleanCircuit, resistorBands, nearestE24, EXAMPLES, simulate, checkRatings, makeGuide, buildSim, footprintPins, flipPins, slowFactor, PARTS, layoutSchem } =
+  new Function(src + ';return {makeBoard,makeNets,checkCircuit,cleanCircuit,resistorBands,nearestE24,EXAMPLES,simulate,checkRatings,makeGuide,buildSim,footprintPins,flipPins,slowFactor,PARTS,layoutSchem}')();
 const load = (parts, board = {}) => { const r = cleanCircuit({ board, parts }); return { ...r, geo: makeBoard(r.circuit.board), parts: r.circuit.parts }; };
 
 test('จำนวนรูตรงกับแผ่นจริง', () => {
@@ -184,6 +184,10 @@ test('op-amp: ขยาย 3 เท่า และเปรียบเที�
   const div = [W('T+12', 'j20'), R(11000, 'h20', 'h25'), W('j25', 'd12'), R(1000, 'c12', 'B-10')];
   const c = run([...power, amp, ...div, R(2000, 'd10', 'd16'), W('c16', 'c11'), R(1000, 'b11', 'B-5')]);
   near(c.r('U1').v, 3, 0.01);
+  // ใช้ op-amp คู่แค่ตัวเดียว ร่วมกับ 7805 และทรานซิสเตอร์ที่ลอยอยู่ เคยคำนวณไม่สำเร็จ
+  const mixed = run([...power, amp, ...div, R(2000, 'd10', 'd16'), W('c16', 'c11'), R(1000, 'b11', 'B-5'), { type: 'reg', pins: ['f30', 'f31', 'f32'] }, W('T+26', 'j30'), W('j31', 'T-27'), R(330, 'h32', 'h37'), W('j37', 'T-33'), B('2N3906', 'c40')]);
+  near(mixed.r('U1').v, 3, 0.01);
+  near(mixed.r('U2').v, 5, 0.01);
   // ป้อนกลับบวก: OUT ไป IN+ ต้องไปสุดฝั่งใดฝั่งหนึ่ง
   const s = run([...power, amp, ...div, R(1000, 'd10', 'd16'), W('c16', 'b12'), R(10000, 'd11', 'B-14')]).r('U1');
   assert.notEqual(s.state, 'LIN');
@@ -237,4 +241,40 @@ test('สุ่มรวมทุกอุปกรณ์: ไฟตรง 1500 
   // วงจรสุ่มมีแบบที่ต่อผิดจนไร้ความหมาย ยอมให้ไม่สำเร็จได้ไม่เกิน 1 ใน 500 และซิมต้องบอกผู้ใช้ตรงๆ
   assert.ok(fail.length <= 3, `คำนวณไม่สำเร็จ ${fail.length} วงจร เช่น ${fail.slice(0, 3).join(' | ')}`);
   assert.ok(worst < 1e-3, `กระแสไม่สมดุล ${worst} A`);
+});
+
+test('ผังวงจร: ตรงกับแผ่น และเส้นต่างจุดต่อไม่แตะกัน (400 วงจรสุ่ม)', () => {
+  let seed = 5;
+  const rnd = (n) => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return Math.floor((((x ^ (x >>> 14)) >>> 0) / 4294967296) * n); };
+  const kinds = Object.keys(PARTS), geo = makeBoard({ size: 'full', split: false });
+  const lists = EXAMPLES.map((x) => x.data.parts);
+  for (let t = 0; t < 400; t++) {
+    const parts = [];
+    for (let k = 0; k < 1 + rnd(14); k++) {
+      const type = kinds[rnd(kinds.length)], h = 'abcdefghi'[rnd(9)] + (1 + rnd(12));
+      const pins = PARTS[type].footprint ? footprintPins(geo, type, h) : [h, 'abcdefghi'[rnd(9)] + (1 + rnd(12))];
+      if (pins) parts.push({ type, pins });
+    }
+    lists.push(parts);
+  }
+  for (const list of lists) {
+    const c = load(list), s = layoutSchem(c.geo, c.parts), real = c.parts.filter((p) => !PARTS[p.type].conductor);
+    // ทุกชิ้นอยู่ในผัง และสองขาอยู่เส้นเดียวกันก็ต่อเมื่อต่อถึงกันบนแผ่น (ไม่นับหน้าสัมผัสสวิตช์)
+    assert.deepEqual(new Set(s.items.map((i) => i.p.id)), new Set(real.map((p) => p.id)));
+    const nets = makeNets(c.geo, c.parts.map((p) => (p.type === 'slide' ? { ...p, type: 'pot', props: {} } : p.type === 'button' ? { ...p, props: { on: false } } : p)));
+    const ports = s.items.flatMap((i) => i.ports);
+    for (const a of ports) for (const b of ports) if (a !== b) {
+      if (a.net && b.net) assert.equal(a.net === b.net, nets.of(a.hole) === nets.of(b.hole));
+      else assert.notEqual(nets.of(a.hole), nets.of(b.hole));
+    }
+    const segs = [...s.rows.map((r) => [r.net, r.conns[0].x, r.y, r.conns.at(-1).x, r.y]),
+      ...ports.flatMap((q, n) => q.pts.slice(1).map((e, k) => [q.net || 'open' + n, ...q.pts[k], ...e]))].map(([n, x0, y0, x1, y1]) => [n, Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)]);
+    for (const [i, a] of segs.entries()) for (const b of segs.slice(i + 1)) if (a[0] !== b[0]) {
+      const cross = a[1] <= b[3] && b[1] <= a[3] && a[2] <= b[4] && b[2] <= a[4];
+      if (!cross) continue;
+      // ตัดกันแบบกากบาทได้ แต่ห้ามปลายเส้นแตะหรือทับแนวเดียวกัน เพราะจะอ่านว่าต่อกัน
+      const [h, v] = a[2] === a[4] ? [a, b] : [b, a];
+      assert.ok(h[2] === h[4] && v[1] === v[3] && h[1] < v[1] && v[1] < h[3] && v[2] < h[2] && h[2] < v[4], `เส้น ${a} แตะ ${b}`);
+    }
+  }
 });

@@ -253,7 +253,7 @@ function loadText(text) {
   stopPlace();
   const r = store.load(raw);
   ui.notice = !r ? 'เปิดไม่ได้ ข้อมูลนี้ไม่ใช่ไฟล์วงจรของซิมนี้' : r.dropped ? `เปิดแล้ว แต่ข้าม ${r.dropped} ชิ้นที่ข้อมูลไม่ถูกต้อง` : 'เปิดวงจรแล้ว กดย้อนกลับได้ถ้าอยากได้ของเดิม';
-  if (r) { select(null); fit(!phone.matches); }
+  if (r) { select(null); fit(!phone.matches); if (view.schem && view.other) { view.schem = false; fit(!phone.matches); view.other = { tx: view.tx, ty: view.ty, k: view.k }; view.schem = true; fit(); } }
   drawUI();
 }
 function filePanel() {
@@ -300,8 +300,10 @@ function helpPanel() {
     el('ul', {}, li('ลากตัวอุปกรณ์เพื่อย้ายทั้งชิ้น', 'เลือกก่อน แล้วลากวงกลมที่ปลายขาเพื่อย้ายขาเดียว', 'ลากพื้นว่างเพื่อเลื่อนภาพ ใช้ล้อเมาส์หรือสองนิ้วเพื่อซูม')),
     el('h3', {}, 'วงจรที่เปลี่ยนตามเวลา'),
     el('ul', {}, li('ใส่ตัวเก็บประจุ ตัวเหนี่ยวนำ หรือเครื่องกำเนิดสัญญาณ แล้วเวลาจะเดินเอง ดูรูปคลื่นในแผงกราฟ', 'แตะปุ่มกดหรือสวิตช์ที่เลือกอยู่ซ้ำอีกครั้งเพื่อกดหรือเลื่อน')),
+    el('h3', {}, 'ผังวงจร'),
+    el('ul', {}, li('กด "ดูผังวงจร" ใต้แผ่น ซิมจะวาดผังจากที่ต่อไว้ให้เอง ใช้เทียบกับผังในใบงาน', 'เส้นบนสุดคือ + เส้นล่างสุดคือ − จุดดำคือเส้นที่ต่อกัน ถ้าตัดกันโดยไม่มีจุดแปลว่าไม่ต่อ', 'ผังมีไว้ดู ถ้าจะแก้การต่อให้กลับไปที่แผ่น ส่วนค่าอุปกรณ์แก้ได้ทั้งสองหน้า')),
     el('h3', {}, 'ปุ่มลัดบนคอม'),
-    table([['Esc', 'เลิกวางหรือเลิกเลือก'], ['Delete', 'ลบที่เลือก'], ['R', 'สลับขา'], ['F', 'พอดีจอ'], ['Ctrl+Z', 'ย้อนกลับ'], ['Ctrl+Y', 'ทำซ้ำ']])];
+    table([['Esc', 'เลิกวางหรือเลิกเลือก'], ['Delete', 'ลบที่เลือก'], ['R', 'สลับขา'], ['F', 'พอดีจอ'], ['V', 'สลับแผ่นกับผัง'], ['Ctrl+Z', 'ย้อนกลับ'], ['Ctrl+Y', 'ทำซ้ำ']])];
 }
 
 // ---------- แผงตั้งค่า ----------
@@ -334,8 +336,11 @@ function hintText() {
     const leg = (i) => (/^\d|ปลาย/.test(d.pins[i]) ? (i ? 'อีกปลาย' : 'ปลายแรก') : 'ขา ' + d.pins[i]);
     return view.firstPin ? `แตะรูสำหรับ${leg(1)}ของ${/^[A-Z]/.test(d.name) ? ' ' : ''}${d.name}` : `แตะรูสำหรับ${leg(0)}ของ${/^[A-Z]/.test(d.name) ? ' ' : ''}${d.name} หรือลากไปอีกรู`;
   }
-  if (view.guide) return view.guide.live ? 'เปิดไฟแล้ว เทียบค่ากับของจริง' : view.guide.now ? 'เสียบตามรูที่มีป้ายสีน้ำเงิน แล้วกดขั้นต่อไป' : 'โหมดสอนต่อ: อุปกรณ์ที่ยังไม่ถึงขั้นจะจางไว้';
+  if (view.schem && !view.guide && !view.selected && !view.hole) return store.parts.length ? 'ผังนี้วาดจากแผ่นเอง แตะอุปกรณ์หรือเส้นเพื่อดูค่า' : 'ยังไม่มีวงจร กดดูแผ่นแล้ววางอุปกรณ์ก่อน';
+  if (view.guide) return view.guide.live ? 'เปิดไฟแล้ว เทียบค่ากับของจริง' : view.guide.now ? (view.schem ? 'ชิ้นที่เน้นสีเหลืองคือขั้นนี้ กดดูแผ่นเพื่อดูรูที่ต้องเสียบ' : 'เสียบตามรูที่มีป้ายสีน้ำเงิน แล้วกดขั้นต่อไป') : 'โหมดสอนต่อ: อุปกรณ์ที่ยังไม่ถึงขั้นจะจางไว้';
   const p = store.part(view.selected);
+  if (view.schem && p && !view.guide) return `เลือก ${p.name} อยู่ แก้ค่าได้ในแผงข้อมูล${'on' in p.props ? ' แตะซ้ำเพื่อกดหรือเลื่อน' : ' ถ้าจะย้ายให้กดดูแผ่น'}`;
+  if (view.schem && view.hole && !view.guide) return `เส้นนี้${voltText(view.hole) ? 'มีแรงดัน ' + voltText(view.hole) : 'ยังไม่มีแรงดันให้แสดง'}`;
   if (p && 'on' in p.props) return `แตะ ${p.name} อีกครั้งเพื่อกดหรือเลื่อน ลากเพื่อย้าย`;
   if (p && PARTS[p.type].footprint) return `เลือก ${p.name} อยู่ ลากเพื่อย้ายทั้งชิ้น`;
   if (p) return `เลือก ${p.name} อยู่ ลากเพื่อย้าย หรือลากวงกลมที่ปลายขา`;
@@ -352,6 +357,7 @@ function warn(text) {
   redraw();
 }
 function drawHint() {
+  $('btn-schem').textContent = view.schem ? 'ดูแผ่น' : 'ดูผังวงจร';
   $('hint').classList.toggle('bad', !!ui.hint);
   $('hint-text').textContent = hintText();
   const p = store.part(view.selected), acts = [];
@@ -392,7 +398,7 @@ function drawUI() {
   document.querySelectorAll('.part').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === view.placeType)));
   $('btn-help').setAttribute('aria-pressed', String(open && ui.tab === 'help'));
   $('btn-parts').setAttribute('aria-pressed', String(ui.partsOpen));
-  $('btn-power').textContent = building ? 'รอเปิดไฟ' : store.prefs.power ? 'ไฟเปิด' : 'ไฟปิด';
+  $('btn-power').textContent = building ? 'รอไฟ' : store.prefs.power ? 'ไฟเปิด' : 'ไฟปิด';
   $('btn-power').disabled = building;
   $('btn-power').setAttribute('aria-pressed', String(!building && store.prefs.power));
   $('btn-undo').disabled = !store.undoStack.length;
@@ -415,6 +421,7 @@ $('btn-help').onclick = () => openTab('help', true);
 $('btn-parts').onclick = () => { ui.partsOpen = !ui.partsOpen; drawUI(); };
 $('btn-undo').onclick = () => { view.firstPin = null; store.undo(); };
 $('btn-redo').onclick = () => { view.firstPin = null; store.redo(); };
+$('btn-schem').onclick = () => { if (view.mode === 'place') stopPlace(); setSchem(!view.schem); };
 $('z-in').onclick = () => zoomAt(1.3);
 $('z-out').onclick = () => zoomAt(1 / 1.3);
 $('z-fit').onclick = () => fit();
@@ -429,6 +436,7 @@ addEventListener('keydown', (e) => {
   const p = store.part(view.selected);
   if (e.code === 'Escape') { if (view.firstPin) { view.firstPin = null; drawUI(); redraw(); } else if (view.mode === 'place') stopPlace(); else select(null); }
   else if (e.code === 'KeyF') fit();
+  else if (e.code === 'KeyV') $('btn-schem').click();
   else if (p && (e.code === 'Delete' || e.code === 'Backspace')) deletePart(p.id);
   else if (p && e.code === 'KeyR' && !PARTS[p.type].conductor) flipPart(p.id);
 });
